@@ -1,0 +1,382 @@
+/**
+ * The online league, as pure functions. The Supabase edge function only
+ * loads rows, calls these, and saves the result, so everything that decides
+ * something can be tested here without a database.
+ *
+ * A league is one World document shared by all clubs in it. Matches are
+ * played from a frozen input, the managers' orders and the seed, so anyone
+ * can recompute the same match at any time, but the server only ever hands
+ * out events up to the current second.
+ */
+import { smartController, teamStrength } from "@/engine/ai";
+import { createMatch, giveOrder, matchResult, playChunk, viewMatch, type MatchState } from "@/engine/match";
+import type { Controller } from "@/engine/simulate";
+import { CHUNK_MS, FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type Command, type MatchInput, type MatchResult, type Side } from "@/engine/types";
+import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game/create";
+import { ageClub, computeTable, finishRound, leagueMatch } from "@/game/league";
+import { roundRobin } from "@/game/schedule";
+import { normaliseRoles } from "@/game/players";
+import { ROUNDS, type Club, type World } from "@/game/types";
+
+export type LeagueMode = "normal" | "test";
+
+export const START_CASH = 60_000;
+/** Test leagues play a round every this many minutes. */
+export const TEST_GAP_MIN = 10;
+/** Normal leagues kick off at this hour, Norwegian time, Monday to Friday. */
+export const KICKOFF_HOUR = 19;
+/** A round is finished this long after kickoff. */
+export const ROUND_MS = MATCH_LENGTH_MS + 2_000;
+
+export interface LeagueRow {
+  id: string;
+  mode: LeagueMode;
+  division: number;
+  season: number;
+  doc: World;
+  /** Kickoff of each round, ms since epoch. */
+  kickoffs: number[];
+}
+
+export interface MatchRow {
+  id: string;
+  league_id: string;
+  round: number;
+  home: string;
+  away: string;
+  kickoff_at: number;
+  input: MatchInput;
+  /** Strength gap for computer managers who react live. */
+  ai: Partial<Record<Side, number>>;
+  done: boolean;
+  result?: MatchResult;
+}
+
+export interface OrderRow {
+  match_id: string;
+  club_id: string;
+  chunk: number;
+  command: Command;
+}
+
+// ---------------------------------------------------------------------------
+// Time
+
+/** Offset of Europe/Oslo from UTC at a given instant, in minutes. */
+export function osloOffset(at: number): number {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(at));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return Math.round((asUtc - Math.floor(at / 60_000) * 60_000) / 60_000);
+}
+
+/** Kickoff times for a season, starting after `from`. */
+export function kickoffTimes(mode: LeagueMode, from: number, rounds = ROUNDS): number[] {
+  const out: number[] = [];
+  if (mode === "test") {
+    const gap = TEST_GAP_MIN * 60_000;
+    let t = Math.ceil((from + 3 * 60_000) / gap) * gap;
+    for (let i = 0; i < rounds; i++, t += gap) out.push(t);
+    return out;
+  }
+  // Weekdays at 19:00 Oslo time, starting with the first one at least an hour away.
+  const day = new Date(from);
+  day.setUTCHours(12, 0, 0, 0);
+  while (out.length < rounds) {
+    const dow = day.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      const local = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), KICKOFF_HOUR, 0);
+      const at = local - osloOffset(local) * 60_000;
+      if (at >= from + 60 * 60_000) out.push(at);
+    }
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return out;
+}
+
+const isoDay = (t: number) => {
+  const d = new Date(t + osloOffset(t) * 60_000);
+  return d.toISOString().slice(0, 10);
+};
+
+// ---------------------------------------------------------------------------
+// Leagues and clubs
+
+export function newLeague(args: { id: string; mode: LeagueMode; division: number; season: number; seed: string; now: number; keep?: Club[] }): LeagueRow {
+  const kickoffs = kickoffTimes(args.mode, args.now);
+  const keep = args.keep ?? [];
+  const ai = makeAiClubs(args.seed, args.division, args.season, [], 10 - keep.length).map((c) => ({ ...c, id: `${args.id}-${c.id}` }));
+  const clubs = [...keep, ...ai];
+  const doc: World = {
+    version: 1,
+    seed: args.seed,
+    season: args.season,
+    division: args.division,
+    seasonStart: isoDay(kickoffs[0]!),
+    round: 0,
+    myId: "",
+    clubs,
+    schedule: roundRobin(clubs.map((c) => c.id), `${args.seed}/s${args.season}`),
+    results: [],
+    cash: 0,
+    trainingPlayed: 0,
+    auctions: makeFreeAgents(args.seed, 0, args.season, DIVISION_LEVEL[args.division] ?? 60, 6),
+    news: [],
+    history: [],
+  };
+  return { id: args.id, mode: args.mode, division: args.division, season: args.season, doc, kickoffs };
+}
+
+/** Can a new club still join this league? Only before the first kickoff, and only in place of a computer club. */
+export function canJoin(l: LeagueRow, now: number): boolean {
+  return l.doc.round === 0 && now < l.kickoffs[0]! - 30_000 && l.doc.clubs.some((c) => c.ai);
+}
+
+const COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+export function cleanClubInput(name: string, short: string, color: string): { name: string; short: string; color: string } | string {
+  const n = name.trim().replace(/\s+/g, " ").slice(0, 28);
+  const s = short.trim().toUpperCase().replace(/[^A-ZÆØÅ]/g, "").slice(0, 3);
+  if (n.length < 3) return "Navnet må ha minst tre tegn.";
+  if (s.length < 2) return "Forkortelsen må ha to eller tre bokstaver.";
+  if (!COLOR_RE.test(color)) return "Velg en farge.";
+  return { name: n, short: s, color };
+}
+
+/** Puts a new human club in the league in place of a computer club. Mutates the document. */
+export function addHuman(doc: World, club: { id: string; name: string; short: string; color: string; owner: string }): Club {
+  const slot = [...doc.clubs].reverse().find((c) => c.ai);
+  if (!slot) throw new Error("League is full");
+  if (doc.clubs.some((c) => c.name.toLowerCase() === club.name.toLowerCase() && !c.ai)) throw new Error("Name taken");
+  const players = normaliseRoles(makePlayers(club.id, DIVISION_LEVEL[doc.division] ?? 60, `${doc.seed}/${club.id}`));
+  const human: Club = {
+    id: club.id,
+    name: club.name,
+    short: club.short,
+    color: club.color,
+    ai: false,
+    manager: "me",
+    players,
+    tactics: { formation: "2-1-1", press: "mid", style: "mixed", tempo: "normal", subAtEnergy: 50 },
+    rules: [
+      { id: "r1", when: "lead2", then: "pressLow", on: true },
+      { id: "r2", when: "behindAfterHalf", then: "f1-1-2", on: true },
+    ],
+    cash: START_CASH,
+    owner: club.owner,
+  };
+  doc.clubs = doc.clubs.map((c) => (c.id === slot.id ? human : c));
+  doc.schedule = doc.schedule.map((r) => r.map(([h, a]) => [h === slot.id ? human.id : h, a === slot.id ? human.id : a] as [string, string]));
+  return human;
+}
+
+/**
+ * The league as one manager sees it: their club is "my club", their money is
+ * the cash. The seed is hidden, since it would let anyone predict matches.
+ */
+export function viewFor(l: LeagueRow, clubId: string): World {
+  const c = l.doc.clubs.find((x) => x.id === clubId);
+  const w = structuredClone(l.doc);
+  w.seed = "";
+  w.myId = clubId;
+  w.cash = c?.cash ?? 0;
+  for (const x of w.clubs) delete x.owner;
+  return w;
+}
+
+/** Runs a manager action as that club, and writes the money back to the club. */
+export function asClub<T extends { world: World }>(l: LeagueRow, clubId: string, fn: (w: World) => T): T {
+  const w = viewFor(l, clubId);
+  const r = fn(w);
+  const doc = structuredClone(r.world);
+  const owners = new Map(l.doc.clubs.map((c) => [c.id, c.owner]));
+  for (const c of doc.clubs) {
+    const o = owners.get(c.id);
+    if (o) c.owner = o;
+  }
+  doc.myId = "";
+  doc.cash = 0;
+  l.doc = doc;
+  return r;
+}
+
+// ---------------------------------------------------------------------------
+// Matches
+
+/** Freezes the inputs of a round at kickoff: saved tactics, squads and form as they are now. */
+export function freezeRound(l: LeagueRow, round: number): MatchRow[] {
+  const at = l.kickoffs[round]!;
+  return (l.doc.schedule[round] ?? []).map(([h, a]) => {
+    const { input } = leagueMatch(l.doc, round, h, a);
+    const ai: Partial<Record<Side, number>> = {};
+    for (const side of ["home", "away"] as const) {
+      const c = l.doc.clubs.find((x) => x.id === input[side].id)!;
+      const opp = side === "home" ? "away" : "home";
+      if (c.manager === "smart") ai[side] = teamStrength(input[side].players, input[side].lineup) - teamStrength(input[opp].players, input[opp].lineup);
+    }
+    return { id: `${l.id}-s${l.season}-r${round}-${h}-${a}`, league_id: l.id, round, home: h, away: a, kickoff_at: at, input, ai, done: false };
+  });
+}
+
+/** Plays a match from its frozen input up to `upToMs`, using the orders given for each chunk. */
+export function replayMatch(row: MatchRow, orders: OrderRow[], upToMs: number): MatchState {
+  const state = createMatch(row.input);
+  const controllers: Partial<Record<Side, Controller>> = {};
+  for (const side of ["home", "away"] as const) {
+    const gap = row.ai[side];
+    if (gap !== undefined) controllers[side] = smartController({ strengthGap: gap });
+  }
+  const sideOf = (clubId: string): Side | null => (row.home === clubId ? "home" : row.away === clubId ? "away" : null);
+  const sorted = [...orders].sort((a, b) => a.chunk - b.chunk);
+  while (!state.finished && state.chunk * CHUNK_MS <= upToMs) {
+    for (const side of ["home", "away"] as const) {
+      const c = controllers[side];
+      if (c) for (const cmd of c(viewMatch(state), side)) giveOrder(state, side, cmd);
+    }
+    for (const o of sorted) {
+      if (o.chunk !== state.chunk) continue;
+      const side = sideOf(o.club_id);
+      if (side) giveOrder(state, side, o.command);
+    }
+    playChunk(state);
+  }
+  return state;
+}
+
+export function fullResult(row: MatchRow, orders: OrderRow[]): MatchResult {
+  return matchResult(replayMatch(row, orders, MATCH_LENGTH_MS));
+}
+
+/** The chunk an order given now takes effect from: the next one. */
+export function orderChunk(row: MatchRow, now: number): number {
+  const elapsed = now - row.kickoff_at;
+  return Math.max(0, Math.floor(elapsed / CHUNK_MS) + 1);
+}
+
+/** Checks an order from a manager. Returns a clean command or null. */
+export function cleanCommand(c: unknown): Command | null {
+  if (!c || typeof c !== "object") return null;
+  const x = c as Record<string, unknown>;
+  if (x.type === "sub" && typeof x.off === "string" && typeof x.on === "string") return { type: "sub", off: x.off.slice(0, 60), on: x.on.slice(0, 60) };
+  if (x.type === "tactics" && x.tactics && typeof x.tactics === "object") {
+    const t = x.tactics as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    if (FORMATIONS.includes(t.formation as never)) out.formation = t.formation;
+    if (PRESSES.includes(t.press as never)) out.press = t.press;
+    if (STYLES.includes(t.style as never)) out.style = t.style;
+    if (TEMPOS.includes(t.tempo as never)) out.tempo = t.tempo;
+    if (typeof t.subAtEnergy === "number" && t.subAtEnergy >= 0 && t.subAtEnergy <= 80) out.subAtEnergy = Math.round(t.subAtEnergy);
+    return Object.keys(out).length ? { type: "tactics", tactics: out } : null;
+  }
+  return null;
+}
+
+/** What a viewer may see of a live match: events up to now, and their own side's state. */
+export function liveView(row: MatchRow, orders: OrderRow[], now: number, clubId: string | null) {
+  const elapsed = Math.max(0, Math.min(MATCH_LENGTH_MS, now - row.kickoff_at));
+  const started = now >= row.kickoff_at;
+  const state = started ? replayMatch(row, orders, elapsed) : null;
+  const events = state ? state.events.filter((e) => e.t <= elapsed) : [];
+  const side: Side | null = row.home === clubId ? "home" : row.away === clubId ? "away" : null;
+  let mine = null;
+  if (state && side) {
+    const team = state.teams[side];
+    const energy: Record<string, number> = {};
+    for (const id of [...team.onPitch, ...team.bench]) energy[id] = Math.round((team.energy.get(id) ?? 1) * 100);
+    const nextChunk = state.chunk;
+    mine = {
+      side,
+      tactics: { ...team.tactics },
+      onPitch: [...team.onPitch],
+      bench: [...team.bench],
+      energy,
+      pending: orders.filter((o) => o.club_id === clubId && o.chunk >= nextChunk).map((o) => ({ chunk: o.chunk, command: o.command })),
+      appliesFrom: nextChunk * CHUNK_MS,
+    };
+  }
+  return {
+    id: row.id,
+    round: row.round,
+    home: row.home,
+    away: row.away,
+    kickoffAt: row.kickoff_at,
+    now,
+    elapsed,
+    started,
+    finished: started && now >= row.kickoff_at + MATCH_LENGTH_MS,
+    lineups: { home: row.input.home.lineup, away: row.input.away.lineup },
+    events,
+    stats: state && elapsed >= MATCH_LENGTH_MS ? matchResult(state).stats : null,
+    energy: state && elapsed >= MATCH_LENGTH_MS ? matchResult(state).energy : null,
+    mine,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Moving the league forward in time
+
+export interface AdvanceResult {
+  /** Matches to insert (the round that just kicked off). */
+  started: MatchRow[];
+  /** Matches to mark as done, with their results. */
+  finished: { id: string; result: MatchResult }[];
+  /** A new season row when the season rolled over (same id, new season). */
+  seasonEnded: boolean;
+}
+
+/**
+ * Brings a league up to `now`: freezes rounds that have kicked off, and
+ * finishes rounds whose matches are over. `matches` holds this league's
+ * existing match rows, `orders` their orders. Mutates `l`.
+ */
+export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], now: number): AdvanceResult {
+  const out: AdvanceResult = { started: [], finished: [], seasonEnded: false };
+  const rows = [...matches];
+  for (let guard = 0; guard < ROUNDS + 1; guard++) {
+    const r = l.doc.round;
+    if (r >= ROUNDS) break;
+    const kick = l.kickoffs[r]!;
+    if (now < kick) break;
+    let round = rows.filter((m) => m.round === r && m.league_id === l.id && m.id.includes(`-s${l.season}-`));
+    if (round.length === 0) {
+      round = freezeRound(l, r);
+      rows.push(...round);
+      out.started.push(...round);
+    }
+    if (now < kick + ROUND_MS) break;
+    const played = round.map((m) => {
+      const result = fullResult(m, orders.filter((o) => o.match_id === m.id));
+      out.finished.push({ id: m.id, result });
+      return { input: m.input, result };
+    });
+    const next = finishRound(l.doc, played);
+    // Replays live in the match rows; keep the league document small.
+    next.results = next.results.map((x) => {
+      if (!x.replay) return x;
+      const { replay: _r, ...rest } = x;
+      void _r;
+      return { ...rest, stored: true, id: `${l.id}-s${l.season}-r${x.round}-${x.home}-${x.away}` };
+    });
+    l.doc = next;
+  }
+  if (l.doc.round >= ROUNDS) out.seasonEnded = true;
+  return out;
+}
+
+/**
+ * Season over: every human club ages a year and moves up, down or stays.
+ * Returns the clubs grouped by their next division, ready to be placed in
+ * new leagues.
+ */
+export function endSeason(l: LeagueRow): { division: number; club: Club; position: number }[] {
+  const table = computeTable(l.doc);
+  return l.doc.clubs
+    .filter((c) => !c.ai)
+    .map((c) => {
+      const position = table.findIndex((r) => r.id === c.id) + 1;
+      const division = position <= 2 && l.division > 1 ? l.division - 1 : position >= 9 && l.division < 5 ? l.division + 1 : l.division;
+      const club = structuredClone(c);
+      ageClub(club, l.doc.seed, l.season + 1, division);
+      return { division, club, position };
+    });
+}

@@ -1,23 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { nextLeague, players } from "@/ui/mock/club";
 import { Panel, Segmented, Slider, Sticker, Toggle } from "@/ui/kit/ui";
 import { FORMATIONS, FORMATION_SPOTS, useGame, type Formation } from "@/ui/state/game";
+import { useWorld } from "@/ui/state/world";
+import { club as clubOf, myClub, myFixture } from "@/game/league";
+import { THEN_LABEL, WHEN_LABEL } from "@/game/players";
+import { dayLabel, roundDate } from "@/game/schedule";
+import { kickoffLabel } from "@/ui/online/time";
+import type { TacticRule, ThenKey, WhenKey } from "@/game/types";
+import type { Press, Style, Tactics, Tempo } from "@/engine/types";
 import "./taktikk.css";
 
-const PRESS = ["lavt", "middels", "hoyt"] as const;
-const PASS = ["korte", "blandet", "lange"] as const;
-const PRESS_L = { lavt: "Lavt", middels: "Middels", hoyt: "Høyt" };
-const PASS_L = { korte: "Korte", blandet: "Blandet", lange: "Lange" };
+const PRESS: readonly Press[] = ["low", "mid", "high"];
+const STYLE: readonly Style[] = ["short", "mixed", "long"];
+const TEMPO: readonly Tempo[] = ["slow", "normal", "fast"];
+const PRESS_L: Record<Press, string> = { low: "Lavt", mid: "Middels", high: "Høyt" };
+const STYLE_L: Record<Style, string> = { short: "Korte", mixed: "Blandet", long: "Lange" };
+const TEMPO_L: Record<Tempo, string> = { slow: "Rolig", normal: "Normalt", fast: "Høyt" };
 
 const FORMATION_NOTE: Record<Formation, string> = {
-  "2-2": "Balansert. To bak, to fremme.",
-  "1-2-1": "Diamant. Bred midtbane, én spiss.",
-  "2-1-1": "Trygg bakover med en ankermidtbane.",
-  "1-1-2": "Offensiv. To spisser presser høyt.",
-  "3-1": "Defensiv mur. Bra når du leder.",
+  "2-2": "To bak, to fremme. Slår 1-2-1 og 1-1-2, taper mot 2-1-1 og 3-1.",
+  "1-2-1": "Diamant med to på midten. Slår 2-1-1 og 3-1, taper mot 2-2 og 1-1-2.",
+  "2-1-1": "Trygg med ankermidtbane. Slår 2-2 og 3-1, taper mot 1-2-1 og 1-1-2.",
+  "1-1-2": "Offensiv med to spisser. Slår 1-2-1 og 2-1-1, taper mot 2-2 og 3-1.",
+  "3-1": "Defensiv mur. Slår 2-2 og 1-1-2, taper mot 1-2-1 og 2-1-1.",
+};
+
+const PRESS_NOTE: Record<Press, string> = {
+  high: "Vinner ballen høyt mot lag som spiller kort. Sårbar for lange baller bak.",
+  mid: "Trygt midt imellom.",
+  low: "Stenger rommet bak. Tålmodig kortpasningsspill og langskudd kan bryte det.",
 };
 
 function MiniPitch({ f }: { f: Formation }) {
@@ -34,101 +48,102 @@ function MiniPitch({ f }: { f: Formation }) {
   );
 }
 
-interface Rule {
-  id: number;
-  when: string;
-  then: string;
-  on: boolean;
-}
-
-const WHEN = ["Vi leder med 2 mål", "Vi ligger under etter pause", "Siste minutt", "En spiller er under 40 % form", "Motstanderen får rødt kort"];
-const THEN = ["Gå ned i lavt press", "Bytt til 1-1-2", "Bytt til 3-1", "Ta ut spilleren", "Høyt press og lange baller"];
+const WHEN = Object.keys(WHEN_LABEL) as WhenKey[];
+const THEN = Object.keys(THEN_LABEL) as ThenKey[];
 
 export function TaktikkScreen() {
   const g = useGame();
-  const [press, setPress] = useState<(typeof PRESS)[number]>("hoyt");
-  const [pass, setPass] = useState<(typeof PASS)[number]>("korte");
-  const [tempo, setTempo] = useState(64);
-  const [mentality, setMentality] = useState(58);
-  const [roles, setRoles] = useState({ kaptein: "p4", straffer: "p5", dodball: "p4", skudd: "p5" });
-  const [rules, setRules] = useState<Rule[]>([
-    { id: 1, when: WHEN[0]!, then: THEN[0]!, on: true },
-    { id: 2, when: WHEN[1]!, then: THEN[1]!, on: true },
-    { id: 3, when: WHEN[3]!, then: THEN[3]!, on: false },
-  ]);
-  const [draft, setDraft] = useState({ when: WHEN[2]!, then: THEN[4]! });
+  const { world, act, online } = useWorld();
+  const me = myClub(world);
+  const [t, setT] = useState<Tactics>(me.tactics);
+  const [rules, setRules] = useState<TacticRule[]>(me.rules);
+  const [captain, setCaptain] = useState(me.players.find((p) => p.captain)?.id ?? "");
+  const [draft, setDraft] = useState<{ when: WhenKey; then: ThenKey }>({ when: "lastMinute", then: "tempoFast" });
   const [saved, setSaved] = useState(true);
   const dirty = () => setSaved(false);
-  const starters = players.filter((p) => p.role !== "reserve");
+  const set = (change: Partial<Tactics>) => {
+    setT({ ...t, ...change });
+    dirty();
+  };
+  useEffect(() => {
+    g.setFormation(t.formation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.formation]);
+
+  const fx = myFixture(world);
+  const opp = fx ? clubOf(world, fx.side === "home" ? fx.away : fx.home) : null;
+  const kickAt = online?.league.kickoffs[world.round];
+  const when = fx ? (kickAt ? kickoffLabel(kickAt) : `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00`) : "";
+  const outfield = me.players.filter((p) => p.pos !== "K");
+
+  const save = () => {
+    void act({ type: "saveTactics", tactics: { ...t }, rules, captain }).then((r) => setSaved(r.ok));
+  };
 
   return (
     <main className="page taktikk">
-      <Panel eyebrow={`Mot ${nextLeague.opponent} · i dag 19:00`} title="Taktikk" className="tk__left rise">
+      <Panel eyebrow={opp ? `Mot ${opp.name} · ${when}` : "Taktikk"} title="Taktikk" className="tk__left rise">
         <span className="eyebrow tk__label">Formasjon</span>
         <div className="formations">
           {FORMATIONS.map((f) => (
-            <button
-              key={f}
-              className={`formation${g.formation === f ? " is-on" : ""}`}
-              onClick={() => {
-                g.setFormation(f);
-                dirty();
-              }}
-            >
+            <button key={f} className={`formation${t.formation === f ? " is-on" : ""}`} onClick={() => set({ formation: f })}>
               <MiniPitch f={f} />
               <b>{f}</b>
             </button>
           ))}
         </div>
-        <p className="tk__note">{FORMATION_NOTE[g.formation]}</p>
+        <p className="tk__note">{FORMATION_NOTE[t.formation]}</p>
 
         <div className="tk__grid">
           <div>
             <span className="eyebrow tk__label">Press</span>
-            <Segmented options={PRESS} value={press} labels={PRESS_L} onChange={(v) => (setPress(v), dirty())} />
+            <Segmented options={PRESS} value={t.press} labels={PRESS_L} onChange={(v) => set({ press: v })} />
           </div>
           <div>
             <span className="eyebrow tk__label">Pasninger</span>
-            <Segmented options={PASS} value={pass} labels={PASS_L} onChange={(v) => (setPass(v), dirty())} />
+            <Segmented options={STYLE} value={t.style} labels={STYLE_L} onChange={(v) => set({ style: v })} />
           </div>
           <div>
-            <span className="eyebrow tk__label">Tempo · {tempo}</span>
-            <Slider value={tempo} onChange={(v) => (setTempo(v), dirty())} left="Rolig" right="Høyt tempo" />
+            <span className="eyebrow tk__label">Tempo</span>
+            <Segmented options={TEMPO} value={t.tempo} labels={TEMPO_L} onChange={(v) => set({ tempo: v })} />
           </div>
           <div>
-            <span className="eyebrow tk__label">Mentalitet · {mentality}</span>
-            <Slider value={mentality} onChange={(v) => (setMentality(v), dirty())} left="Forsvar" right="Angrep" />
+            <span className="eyebrow tk__label">Automatisk bytte under · {t.subAtEnergy ? `${t.subAtEnergy} %` : "av"}</span>
+            <Slider value={t.subAtEnergy} min={0} max={80} onChange={(v) => set({ subAtEnergy: Math.round(v / 5) * 5 })} left="Av" right="Tidlig" />
           </div>
         </div>
+        <p className="tk__note">{PRESS_NOTE[t.press]} Raskt tempo gir flere sjanser for begge lag og sliter mer: bra når dere er best, dårlig når dere er svakest.</p>
+
+        {opp && (
+          <p className="tk__note">
+            Speiding: {opp.name} spiller vanligvis {opp.tactics.formation}, {PRESS_L[opp.tactics.press].toLowerCase()} press og {STYLE_L[opp.tactics.style].toLowerCase()} pasninger.
+            {opp.manager === "smart" ? " Manageren deres svarer på endringer underveis." : ""}
+          </p>
+        )}
 
         <span className="eyebrow tk__label">Roller</span>
         <div className="roles">
-          {(
-            [
-              ["kaptein", "Kaptein"],
-              ["straffer", "Straffer"],
-              ["dodball", "Dødballer"],
-              ["skudd", "Skyter først"],
-            ] as const
-          ).map(([k, label]) => (
-            <label key={k} className="role">
-              <span>{label}</span>
-              <select
-                className="select"
-                value={roles[k]}
-                onChange={(e) => {
-                  setRoles({ ...roles, [k]: e.target.value });
-                  dirty();
-                }}
-              >
-                {starters.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.shirt}. {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+          <label className="role">
+            <span>Kaptein</span>
+            <select className="select" value={captain} onChange={(e) => (setCaptain(e.target.value), dirty())}>
+              {me.players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.shirt}. {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="role">
+            <span>Skyter først</span>
+            <select className="select" value={t.shooter ?? ""} onChange={(e) => set({ shooter: e.target.value || undefined })}>
+              <option value="">Ingen fast</option>
+              {outfield.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.shirt}. {p.name} · skudd {p.ratings.skudd}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </Panel>
 
@@ -136,48 +151,65 @@ export function TaktikkScreen() {
 
       <Panel eyebrow="Brukes når du ikke er pålogget" title="Forhåndsinstrukser" className="tk__right rise">
         <div className="rules">
+          {rules.length === 0 && <p className="muted small">Ingen instrukser. Legg til en under.</p>}
           {rules.map((r) => (
             <div key={r.id} className={`rule${r.on ? "" : " is-off"}`}>
               <div className="rule__text">
                 <span className="rule__when">
-                  <i>Når</i> {r.when.toLowerCase()}
+                  <i>Når</i> {WHEN_LABEL[r.when].toLowerCase()}
                 </span>
                 <span className="rule__then">
-                  {icons.chevron} {r.then}
+                  {icons.chevron} {THEN_LABEL[r.then]}
                 </span>
               </div>
               <Toggle
                 on={r.on}
-                label={r.when}
+                label={WHEN_LABEL[r.when]}
                 onChange={(on) => {
                   setRules(rules.map((x) => (x.id === r.id ? { ...x, on } : x)));
                   dirty();
                 }}
               />
+              <button
+                className="iconbtn rule__del"
+                aria-label="Fjern instruks"
+                title="Fjern"
+                onClick={() => {
+                  setRules(rules.filter((x) => x.id !== r.id));
+                  dirty();
+                }}
+              >
+                ×
+              </button>
             </div>
           ))}
         </div>
         <div className="rule-new">
           <span className="eyebrow">Ny instruks</span>
-          <select className="select" value={draft.when} onChange={(e) => setDraft({ ...draft, when: e.target.value })}>
+          <select className="select" value={draft.when} onChange={(e) => setDraft({ ...draft, when: e.target.value as WhenKey })}>
             {WHEN.map((w) => (
-              <option key={w}>{w}</option>
+              <option key={w} value={w}>
+                {WHEN_LABEL[w]}
+              </option>
             ))}
           </select>
-          <select className="select" value={draft.then} onChange={(e) => setDraft({ ...draft, then: e.target.value })}>
+          <select className="select" value={draft.then} onChange={(e) => setDraft({ ...draft, then: e.target.value as ThenKey })}>
             {THEN.map((w) => (
-              <option key={w}>{w}</option>
+              <option key={w} value={w}>
+                {THEN_LABEL[w]}
+              </option>
             ))}
           </select>
           <button
             className="btn btn--ghost btn--s"
             onClick={() => {
-              setRules([...rules, { id: Date.now(), ...draft, on: true }]);
+              setRules([...rules, { id: `r${rules.length + 1}-${draft.when}-${draft.then}`, ...draft, on: true }]);
               dirty();
             }}
           >
             {icons.plus} Legg til
           </button>
+          <p className="muted small">Sjekkes hvert 15. sekund. Senere instrukser vinner hvis to gjelder samtidig.</p>
         </div>
 
         <div className="tk__save">
@@ -193,7 +225,7 @@ export function TaktikkScreen() {
             )}
             <p className="muted small">Kampen spilles på avspark uansett. Lagret taktikk og instrukser brukes hvis du ikke er her.</p>
           </div>
-          <button className="btn btn--lime" disabled={saved} onClick={() => setSaved(true)}>
+          <button className="btn btn--lime" disabled={saved} onClick={save}>
             Lagre taktikk
           </button>
         </div>

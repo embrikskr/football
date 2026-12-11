@@ -1,27 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club, players, POS_LABEL } from "@/ui/mock/club";
+import { club } from "@/ui/mock/club";
+import { myClub } from "@/game/league";
+import { normaliseRoles, POS_LABEL } from "@/game/players";
+import { TRAINING } from "@/ui/match/setup";
+import { useWorld } from "@/ui/state/world";
 import { kits } from "@/ui/mock/content";
 import { Crest, Portrait } from "@/ui/kit/art";
 import { AiBadge, Panel, SkillBadge, Sticker } from "@/ui/kit/ui";
 import { useGame } from "@/ui/state/game";
 import "./trening.css";
 
-const OPPONENTS = [
-  { name: "Granheim FK", short: "GFK", color: "#2f9e44", skill: 58, style: "Lavt press, lange baller", level: "Lett" },
-  { name: "Kvitfjell IF", short: "KIF", color: "#94a3b8", skill: 64, style: "Balansert 2-2", level: "Middels" },
-  { name: "Myrbakken SK", short: "MSK", color: "#8a4fff", skill: 70, style: "Høyt press, 1-1-2", level: "Vanskelig" },
-];
+const OPPONENTS = TRAINING.map((t) => ({ name: t.name, short: t.short, color: t.color, skill: t.level, style: t.note, level: t.label }));
 
 export function TreningScreen() {
   const g = useGame();
   const [opp, setOpp] = useState(1);
-  const [started, setStarted] = useState(false);
+  const router = useRouter();
+  const { world } = useWorld();
   const o = OPPONENTS[opp]!;
-  const starters = players.filter((p) => p.role === "start");
+  const starters = normaliseRoles(myClub(world).players, world.round).filter((p) => p.role === "start");
   const kit = kits[club.kitId]!;
   const avg = Math.round(starters.reduce((s, p) => s + p.skill, 0) / starters.length);
 
@@ -66,7 +68,7 @@ export function TreningScreen() {
           <div className="matchup__mid">
             <span className="matchup__vs">VS</span>
             <span className="matchup__info">
-              {g.formation} · 2 × 2:30
+              {myClub(world).tactics.formation} · 2 × 2:30
             </span>
           </div>
           <div className="matchup__team">
@@ -78,7 +80,7 @@ export function TreningScreen() {
           </div>
         </section>
 
-        <Panel eyebrow={`Formasjon ${g.formation}`} title="Startfemmer" action={<Link href="/taktikk" className="btn btn--ghost btn--s">Endre</Link>} className="rise">
+        <Panel eyebrow={`Formasjon ${myClub(world).tactics.formation}`} title="Startfemmer" action={<Link href="/taktikk" className="btn btn--ghost btn--s">Endre</Link>} className="rise">
           {starters.map((p) => (
             <div key={p.id} className="tr__player">
               <Portrait skin={p.skin} hair={p.hair} hairStyle={p.hairStyle} shirt={p.pos === "K" ? kit.keeper.shirt : kit.outfield.shirt} trim={kit.outfield.trim} size={40} />
@@ -93,17 +95,10 @@ export function TreningScreen() {
       </div>
 
       <div className="tr__go">
-        {started ? (
-          <div className="note">
-            {icons.bell}
-            <span>Kampvisningen kobles på her når kampmotoren og 2D-avspillingen er klare. Taktikken din er lagret til da.</span>
-          </div>
-        ) : (
-          <Sticker tone="ink" tilt={-1}>
-            Ingen premie · Ingen form brukes opp
-          </Sticker>
-        )}
-        <button className="cta cta--wide" onClick={() => setStarted(true)}>
+        <Sticker tone="ink" tilt={-1}>
+          Ingen premie · Ingen form brukes opp
+        </Sticker>
+        <button className="cta cta--wide" onClick={() => router.push(`/kamp?modus=trening&mot=${opp}`)}>
           <span>Start kamp</span>
           {icons.arrow}
         </button>

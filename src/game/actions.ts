@@ -1,0 +1,74 @@
+/**
+ * Everything a manager can change, as plain data. The same reducer runs in
+ * the browser (local test game) and on the server (online league), so the
+ * rules are checked in one place.
+ */
+import type { Tactics } from "@/engine/types";
+import { canList, listPlayer, placeBid } from "./market";
+import { setRole } from "./players";
+import type { SquadRole, TacticRule, World } from "./types";
+
+export type Action =
+  | { type: "saveTactics"; tactics: Tactics; rules: TacticRule[]; captain: string }
+  | { type: "setRole"; playerId: string; role: SquadRole }
+  | { type: "listPlayer"; playerId: string }
+  | { type: "bid"; auctionId: string; amount: number };
+
+export interface ActionResult {
+  world: World;
+  ok: boolean;
+  message?: string;
+}
+
+const RULE_LIMIT = 8;
+
+export function applyAction(w: World, a: Action): ActionResult {
+  const me = w.clubs.find((c) => c.id === w.myId);
+  if (!me) return { world: w, ok: false, message: "Ukjent klubb." };
+  switch (a.type) {
+    case "saveTactics": {
+      const shooter = a.tactics.shooter && me.players.some((p) => p.id === a.tactics.shooter && p.pos !== "K") ? a.tactics.shooter : undefined;
+      const sub = Math.max(0, Math.min(80, Math.round(a.tactics.subAtEnergy)));
+      const next = structuredClone(w);
+      const c = next.clubs.find((x) => x.id === next.myId)!;
+      c.tactics = {
+        formation: a.tactics.formation,
+        press: a.tactics.press,
+        style: a.tactics.style,
+        tempo: a.tactics.tempo,
+        subAtEnergy: sub,
+        ...(shooter ? { shooter } : {}),
+      };
+      c.rules = a.rules.slice(0, RULE_LIMIT).map((r) => ({ id: String(r.id).slice(0, 40), when: r.when, then: r.then, on: !!r.on }));
+      c.players = c.players.map((p) => ({ ...p, captain: p.id === a.captain }));
+      return { world: next, ok: true, message: "Taktikken er lagret." };
+    }
+    case "setRole": {
+      const p = me.players.find((x) => x.id === a.playerId);
+      if (!p) return { world: w, ok: false, message: "Ukjent spiller." };
+      if (a.role === "start" && (p.eligibleFromRound ?? 0) > w.round) return { world: w, ok: false, message: "Spilleren kan ikke spille liga før neste sesong." };
+      const next = structuredClone(w);
+      const c = next.clubs.find((x) => x.id === next.myId)!;
+      c.players = setRole(c.players, a.playerId, a.role);
+      const msg = a.role === "start" ? `${p.name} starter neste kamp.` : a.role === "bench" ? `${p.name} er på benken.` : `${p.name} hviler som reserve.`;
+      return { world: next, ok: true, message: msg };
+    }
+    case "listPlayer": {
+      const ok = canList(w, a.playerId);
+      if (!ok.ok) return { world: w, ok: false, message: ok.reason };
+      const p = me.players.find((x) => x.id === a.playerId)!;
+      return { world: listPlayer(w, a.playerId), ok: true, message: `${p.name} er lagt ut på auksjon. Den avsluttes etter neste kampdag.` };
+    }
+    case "bid": {
+      const r = placeBid(w, a.auctionId, Math.round(a.amount));
+      if (!r.check.ok) return { world: w, ok: false, message: r.check.reason };
+      const lead = r.world.auctions.find((x) => x.id === a.auctionId)!;
+      const name = r.world.clubs.find((c) => c.id === lead.leader)?.name;
+      return {
+        world: r.world,
+        ok: true,
+        message: r.outbid ? `${name} (KI) svarte med ${lead.bid.toLocaleString("nb-NO")}.` : `Du leder med ${a.amount.toLocaleString("nb-NO")} for ${lead.player.name}.`,
+      };
+    }
+  }
+}

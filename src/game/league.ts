@@ -1,0 +1,283 @@
+import { prepareTeam, smartController, teamStrength } from "@/engine/ai";
+import { createRng } from "@/engine/rng";
+import { simulateMatch, type Controller } from "@/engine/simulate";
+import type { MatchInput, MatchResult, Side, TeamInput } from "@/engine/types";
+import { incomeFor, wageBill } from "./economy";
+import { manOfTheMatch, matchGrades } from "./grades";
+import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
+import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
+import { resolveAuctions } from "./market";
+import { roundRobin } from "./schedule";
+import { addCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
+
+export interface TableRow {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+  ai: boolean;
+  me: boolean;
+  p: number;
+  w: number;
+  d: number;
+  l: number;
+  gf: number;
+  ga: number;
+  pts: number;
+  form: ("V" | "U" | "T")[];
+}
+
+export const club = (w: World, id: string): Club => {
+  const c = w.clubs.find((x) => x.id === id);
+  if (!c) throw new Error(`Unknown club ${id}`);
+  return c;
+};
+export const myClub = (w: World) => club(w, w.myId);
+
+/** League table from finished matches, plus optional live scores. */
+export function computeTable(w: World, live: { home: string; away: string; score: [number, number] }[] = []): TableRow[] {
+  const rows = new Map<string, TableRow>();
+  for (const c of w.clubs) {
+    rows.set(c.id, { id: c.id, name: c.name, short: c.short, color: c.color, ai: c.ai, me: c.id === w.myId, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] });
+  }
+  const all = [...w.results.map((r) => ({ home: r.home, away: r.away, score: r.score })), ...live];
+  for (const m of all) {
+    const h = rows.get(m.home);
+    const a = rows.get(m.away);
+    if (!h || !a) continue;
+    const [hg, ag] = m.score;
+    h.p++; a.p++;
+    h.gf += hg; h.ga += ag; a.gf += ag; a.ga += hg;
+    if (hg > ag) { h.w++; a.l++; h.form.push("V"); a.form.push("T"); }
+    else if (hg < ag) { a.w++; h.l++; a.form.push("V"); h.form.push("T"); }
+    else { h.d++; a.d++; h.form.push("U"); a.form.push("U"); }
+  }
+  const out = [...rows.values()].map((r) => ({ ...r, pts: r.w * 3 + r.d, form: r.form.slice(-5) }));
+  return out.sort((x, y) => y.pts - x.pts || y.gf - y.ga - (x.gf - x.ga) || y.gf - x.gf || x.name.localeCompare(y.name));
+}
+
+export function matchSeed(w: World, round: number, home: string, away: string): string {
+  return `${w.seed}/s${w.season}/r${round}/${home}-${away}`;
+}
+
+/** Fixture of the manager's club in a round. */
+export function myFixture(w: World, round = w.round): { home: string; away: string; side: Side } | null {
+  const m = w.schedule[round]?.find(([h, a]) => h === w.myId || a === w.myId);
+  if (!m) return null;
+  return { home: m[0], away: m[1], side: m[0] === w.myId ? "home" : "away" };
+}
+
+function aiTeam(w: World, c: Club, opp: Club, round: number, seed: string): TeamInput {
+  const players = normaliseRoles(c.players, round).map(toEnginePlayer);
+  const mine = teamStrength(players, players.slice(0, 5).map((p) => p.id));
+  const theirs = teamStrength(opp.players.map(toEnginePlayer), opp.players.filter((p) => p.role === "start").map((p) => p.id));
+  return prepareTeam(c.manager === "smart" ? "smart" : "habit", {
+    team: { id: c.id, name: c.name, players },
+    favourite: c.tactics,
+    scouted: opp.tactics,
+    strengthGap: mine - theirs,
+    seed,
+  });
+}
+
+/** Everything needed to play one league match: input and the AI managers' live controllers. */
+export function leagueMatch(w: World, round: number, home: string, away: string) {
+  const seed = matchSeed(w, round, home, away);
+  const h = club(w, home);
+  const a = club(w, away);
+  const team = (c: Club, o: Club) => (c.manager === "me" ? teamInput(c, round) : aiTeam(w, c, o, round, seed));
+  const input: MatchInput = { home: team(h, a), away: team(a, h), seed };
+  const controllers: Partial<Record<Side, Controller>> = {};
+  for (const [side, c, o] of [["home", h, a], ["away", a, h]] as const) {
+    if (c.manager === "smart") {
+      const gap = teamStrength(input[side].players, input[side].lineup) - teamStrength(input[side === "home" ? "away" : "home"].players, input[side === "home" ? "away" : "home"].lineup);
+      controllers[side] = smartController({ strengthGap: gap });
+    }
+    void o;
+  }
+  return { input, controllers };
+}
+
+/** Turns a finished match into a record and updates the players who took part. */
+export function recordMatch(w: World, round: number, input: MatchInput, result: MatchResult, keepReplay: boolean): MatchRecord {
+  const lineups = { home: input.home.lineup, away: input.away.lineup };
+  const grades = matchGrades(result.events, lineups);
+  const names = new Map<string, { name: string; club: string; shirt: number; pos: SquadPlayer["pos"] }>();
+  for (const s of ["home", "away"] as const) {
+    const c = club(w, input[s].id);
+    for (const p of c.players) names.set(p.id, { name: p.name, club: c.name, shirt: p.shirt, pos: p.pos });
+  }
+  const scorers: Scorer[] = [];
+  for (const e of result.events) {
+    if (e.type === "goal") scorers.push({ id: e.by, name: names.get(e.by)?.name ?? e.by, side: e.side, t: e.t, ...(e.assist ? { assist: e.assist } : {}) });
+  }
+  const motmId = manOfTheMatch(grades, result.events);
+  const motm = motmId ? { id: motmId, name: names.get(motmId)?.name ?? motmId, club: names.get(motmId)?.club ?? "" } : undefined;
+
+  // Player updates: energy carries over, plus games, goals, assists and grades.
+  for (const s of ["home", "away"] as const) {
+    const c = club(w, input[s].id);
+    c.players = c.players.map((p) => {
+      const g = grades[p.id];
+      const energy = result.energy[p.id];
+      if (g === undefined) return { ...p, form: energy ?? p.form };
+      return {
+        ...p,
+        form: energy ?? p.form,
+        games: (p.games ?? 0) + 1,
+        goals: p.goals + scorers.filter((x) => x.id === p.id).length,
+        assists: p.assists + scorers.filter((x) => x.assist === p.id).length,
+        grades: [...p.grades, g].slice(-5),
+      };
+    });
+  }
+
+  const people: Record<string, { name: string; shirt: number; pos: SquadPlayer["pos"] }> = {};
+  for (const [id, v] of names) people[id] = { name: v.name, shirt: v.shirt, pos: v.pos };
+  return {
+    id: `s${w.season}-r${round}-${input.home.id}-${input.away.id}`,
+    round,
+    home: input.home.id,
+    away: input.away.id,
+    score: [result.score.home, result.score.away],
+    scorers,
+    ...(motm ? { motm } : {}),
+    ...(keepReplay ? { replay: { events: result.events, lineups, bench: { home: input.home.bench, away: input.away.bench }, people, grades, stats: result.stats } } : {}),
+  };
+}
+
+/**
+ * Energy players get back before the next match day. Players who played get a
+ * little back, players who rested a lot: starting every match wears a player
+ * down over three or four rounds, one round of rest brings him back.
+ */
+export const RECOVERY = { played: 12, rested: 35 };
+
+/**
+ * Plays the rest of the current round and moves on to the next match day:
+ * other matches are simulated, players recover, money comes in and goes out,
+ * auctions close and new free agents appear. `played` holds matches that
+ * were already played live (the manager's own match).
+ */
+export function finishRound(w: World, played: { input: MatchInput; result: MatchResult }[] = []): World {
+  if (w.round >= ROUNDS) return w;
+  const next: World = structuredClone(w);
+  const round = next.round;
+  const done = new Set(played.map((p) => `${p.input.home.id}-${p.input.away.id}`));
+  const records: MatchRecord[] = [];
+  const playedIds = new Set<string>();
+  for (const p of played) {
+    records.push(recordMatch(next, round, p.input, p.result, true));
+    for (const s of ["home", "away"] as const) p.input[s].players.forEach((x) => playedIds.add(x.id));
+  }
+  for (const [h, a] of next.schedule[round] ?? []) {
+    if (done.has(`${h}-${a}`)) continue;
+    const { input, controllers } = leagueMatch(next, round, h, a);
+    const result = simulateMatch(input, controllers);
+    records.push(recordMatch(next, round, input, result, true));
+    for (const s of ["home", "away"] as const) input[s].players.forEach((x) => playedIds.add(x.id));
+  }
+  // Older replays are dropped to keep the saved game small.
+  next.results = [...next.results.map((r) => (r.round < round - 1 ? { ...r, replay: undefined } : r)), ...records];
+
+  // Recovery: everyone gets energy back before the next match day; players who rested are fully fresh.
+  for (const c of next.clubs) {
+    c.players = c.players.map((p) => ({ ...p, form: Math.min(100, Math.round(p.form + (playedIds.has(p.id) ? RECOVERY.played : RECOVERY.rested))) }));
+  }
+
+  // Money: one round's share of income and wages, for every human club.
+  const income = Math.round(incomeFor(next.division) / ROUNDS);
+  for (const c of next.clubs.filter((x) => !x.ai)) {
+    addCash(next, c.id, income - Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
+  }
+
+  const mine = records.find((r) => r.home === next.myId || r.away === next.myId);
+  const news: News[] = [];
+  if (mine) {
+    const h = club(next, mine.home).name;
+    const a = club(next, mine.away).name;
+    news.push({ id: `n-${mine.id}`, kind: "kamp", title: `${h} ${mine.score[0]}–${mine.score[1]} ${a}`, detail: mine.motm ? `Kampens spiller: ${mine.motm.name}` : "" });
+  }
+  const me = next.clubs.find((c) => c.id === next.myId);
+  const tired = me ? me.players.filter((p) => p.form < 60) : [];
+  if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
+
+  next.round = round + 1;
+  const marketNews = resolveAuctions(next, round);
+  next.auctions.push(...makeFreeAgents(next.seed, next.round, next.season, DIVISION_LEVEL[next.division] ?? 60, 2));
+  next.news = [...news, ...marketNews, ...next.news].slice(0, 12);
+  return next;
+}
+
+export interface SeasonSummary {
+  position: number;
+  promoted: boolean;
+  relegated: boolean;
+  retired: string[];
+  academy?: string;
+}
+
+/** Closes the season: promotion or relegation, ageing, development, retirements, academy and a new schedule. */
+export function startNextSeason(w: World): { world: World; summary: SeasonSummary } {
+  const next: World = structuredClone(w);
+  const table = computeTable(next);
+  const position = table.findIndex((r) => r.me) + 1;
+  const promoted = position <= 2 && next.division > 1;
+  const relegated = position >= 9 && next.division < 5;
+  next.history.push({ season: next.season, division: next.division, position });
+  if (promoted) next.division--;
+  if (relegated) next.division++;
+  next.season++;
+
+  const me = myClub(next);
+  const { retired, academy } = ageClub(me, next.seed, next.season, next.division);
+
+  next.clubs = [me, ...makeAiClubs(next.seed, next.division, next.season)];
+  next.schedule = roundRobin(next.clubs.map((c) => c.id), `${next.seed}/s${next.season}`);
+  next.results = [];
+  next.round = 0;
+  const start = new Date(`${next.seasonStart}T12:00:00`);
+  start.setDate(start.getDate() + 28);
+  next.seasonStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+  next.auctions = next.auctions.filter((a) => a.sellerId === "free").map((a) => ({ ...a, endsAfterRound: 0, leader: undefined, bid: a.minPrice, bids: 0 }));
+  const title = promoted ? `Opprykk til divisjon ${next.division}!` : relegated ? `Nedrykk til divisjon ${next.division}` : `Sesong ${next.season} starter`;
+  next.news = [
+    { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
+    ...next.news,
+  ].slice(0, 12);
+  return { world: next, summary: { position, promoted, relegated, retired, ...(academy ? { academy } : {}) } };
+}
+
+/**
+ * One season passes for a club: everyone is a year older, young players
+ * improve and old ones decline, some retire, and the academy adds a player
+ * if there is room. Mutates the club.
+ */
+export function ageClub(me: Club, seed: string, season: number, division: number): { retired: string[]; academy?: string } {
+  const rng = createRng(`${seed}/s${season}/${me.id}/ageing`);
+  const retired: string[] = [];
+  me.players = me.players.flatMap((p) => {
+    const age = p.age + 1;
+    if (age >= 35 || (age >= 33 && rng.chance(0.4))) {
+      retired.push(p.name);
+      return [];
+    }
+    const change = age <= 21 ? rng.int(2, 5) : age <= 24 ? rng.int(1, 3) : age <= 29 ? rng.int(-1, 1) : age <= 32 ? rng.int(-3, -1) : rng.int(-5, -3);
+    const ratings = { ...p.ratings };
+    for (const k of Object.keys(ratings) as (keyof typeof ratings)[]) {
+      if (k === "keeper" && p.pos !== "K") continue;
+      ratings[k] = Math.max(40, Math.min(99, ratings[k] + change + rng.int(-1, 1)));
+    }
+    const skill = p.pos === "K" ? ratings.keeper : Math.round((ratings.skudd + ratings.pasning + ratings.forsvar + ratings.fart + ratings.utholdenhet) / 5);
+    return [{ ...p, age, ratings, skill, form: 100, goals: 0, assists: 0, games: 0, grades: [], contract: Math.max(0, p.contract - 1), eligibleFromRound: 0 }];
+  });
+  let academy: string | undefined;
+  if (me.players.length < SQUAD_MAX) {
+    const level = (DIVISION_LEVEL[division] ?? 60) - 8;
+    const kid = makePlayers(`ak-${me.id}-s${season}`, level, seed)[rng.int(1, 7)]!;
+    me.players.push({ ...kid, age: 16 + rng.int(0, 1), role: "reserve", trait: "Akademispiller", shirt: 20 + season });
+    academy = kid.name;
+  }
+  me.players = normaliseRoles(me.players);
+  return { retired, ...(academy ? { academy } : {}) };
+}

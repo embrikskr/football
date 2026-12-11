@@ -1,4 +1,7 @@
-Player body, hairstyles and animations by Quaternius (https://quaternius.com).
-Universal Base Characters [Standard] and Universal Animation Library [Standard].
-License: CC0 1.0 Universal (public domain), free for commercial use.
-Rebuilt for the web with scripts/build-player-assets.mjs (textures shrunk to WebP, unused clips removed).
+Player body (body.glb): 3D model generated with Meshy (https://www.meshy.ai) on the free plan,
+which licenses its output under Creative Commons Attribution 4.0 (CC BY 4.0). Credit: Meshy.
+Rigged to the animation skeleton by scripts/rig-meshy-body.mjs (bone lengths, bind pose, skin weights).
+
+Animations and skeleton (animations.glb): Universal Animation Library [Standard] by Quaternius
+(https://quaternius.com). License: CC0 1.0 Universal (public domain), free for commercial use.
+Rebuilt for the web with scripts/build-player-assets.mjs (unused clips and tracks removed).

@@ -233,3 +233,9 @@
 .auc .btn--white:hover {
   background: var(--surface-3);
 }
+.auc__warn {
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+  line-height: 1.4;
+}

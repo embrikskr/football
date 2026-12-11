@@ -160,3 +160,9 @@
 .formation.is-on svg {
   color: var(--accent);
 }
+.rule__del {
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  color: var(--muted);
+}
