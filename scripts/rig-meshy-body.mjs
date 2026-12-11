@@ -45,7 +45,8 @@ const HAND_TIP_L = [0.665, 0.9, -0.04];
 const ANKLE_Y = 0.1;
 const HEAD_SCALE = 0.8;
 const HAND_SCALE = 0.8;
-const NOSE = { halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.104, keep: 0.008 };
+const FACE = { low: 1.6, high: 1.785, halfWidth: 0.1, back: 0.0, passes: 200 };
+const NOSE = { halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.1, keep: 0.004 };
 const HEAD_TOP = 1.9;
 
 // Longer legs: everything below the hips is stretched, everything above moves up with it.
@@ -219,6 +220,92 @@ for (let i = 0; i < n; i++) {
 // The game paints kit and face from the original shape (kept as _REST); the shape itself is
 // toned towards adult proportions: longer legs (above), smaller head and hands, flatter nose.
 const rest = original;
+
+let faceNormal = null; // (i) => [nx, ny, nz] blended towards the fitted face surface, set below
+// Face: smooth away the modelled nose, brow ridge and eye bumps so painted features read cleanly.
+{
+  const mask = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(original[i * 3]), y = original[i * 3 + 1], z = original[i * 3 + 2];
+    const inY = Math.min((y - FACE.low) / 0.03, (FACE.high - y) / 0.015, 1);
+    const inX = Math.min((FACE.halfWidth - x) / 0.025, 1);
+    const inZ = Math.min((z - FACE.back) / 0.03, 1);
+    mask[i] = Math.max(0, Math.min(inY, inX, inZ));
+  }
+  // Fit a smooth surface z(x, y) to the face around the features, then pull the face onto it.
+  const basis = (x, y) => { const v = y - 1.7; return [1, x * x, v, v * v, x * x * v, x * x * x * x]; };
+  const K = 6;
+  const A = Array.from({ length: K }, () => new Float64Array(K));
+  const rhs = new Float64Array(K);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(original[i * 3]), y = original[i * 3 + 1], z = original[i * 3 + 2];
+    if (mask[i] < 0.5) continue;
+    const feature = (x < 0.075 && y > 1.64 && y < 1.775);
+    if (feature) continue;
+    const bv = basis(x, y);
+    for (let r = 0; r < K; r++) { rhs[r] += bv[r] * z; for (let c = 0; c < K; c++) A[r][c] += bv[r] * bv[c]; }
+  }
+  // Gaussian elimination.
+  for (let c = 0; c < K; c++) {
+    let piv = c;
+    for (let r = c + 1; r < K; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]]; [rhs[c], rhs[piv]] = [rhs[piv], rhs[c]];
+    for (let r = 0; r < K; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < K; k++) A[r][k] -= f * A[c][k];
+      rhs[r] -= f * rhs[c];
+    }
+  }
+  const coef = rhs.map((v, c) => v / A[c][c]);
+  const yOff = ly(1.7) - 1.7; // face is above the hips, so the stretch moved it up by a constant
+  const project = () => {
+    for (let i = 0; i < n; i++) {
+      const m = mask[i];
+      if (!m) continue;
+      const bv = basis(Math.abs(pos[i * 3]), pos[i * 3 + 1] - yOff);
+      const zf = bv.reduce((acc, v, k) => acc + v * coef[k], 0);
+      pos[i * 3 + 2] += m * (zf - pos[i * 3 + 2]);
+    }
+  };
+  // Alternate relaxing (evens out folded triangles from the old creases) and projecting.
+  const tmp = new Float32Array(pos.length);
+  project();
+  for (let it = 0; it < FACE.passes; it++) {
+    tmp.set(pos);
+    for (let i = 0; i < n; i++) {
+      const m = mask[i];
+      if (!m) continue;
+      const ns = nbs[i];
+      for (let c = 0; c < 3; c++) {
+        let a = 0;
+        for (const j of ns) a += tmp[j * 3 + c];
+        pos[i * 3 + c] = tmp[i * 3 + c] + m * 0.5 * (a / ns.length - tmp[i * 3 + c]);
+      }
+    }
+    project();
+  }
+  // Shade the face from the fitted surface, so folds left from the old features don't show.
+  const zf = (xx, yy) => basis(xx, yy).reduce((acc, v, k) => acc + v * coef[k], 0);
+  const fn = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    if (!mask[i]) continue;
+    const x = pos[i * 3], y = pos[i * 3 + 1] - yOff, ax = Math.abs(x), e = 1e-3;
+    const x0 = Math.max(0, ax - e);
+    const dzdx = ((zf(ax + e, y) - zf(x0, y)) / (ax + e - x0)) * Math.sign(x || 1);
+    const dzdy = (zf(ax, y + e) - zf(ax, y - e)) / (2 * e);
+    const l = Math.hypot(dzdx, dzdy, 1);
+    fn.set([-dzdx / l, -dzdy / l, 1 / l], i * 3);
+  }
+  faceNormal = (i, nrm) => {
+    const m = mask[i];
+    if (!m) return nrm;
+    const out = nrm.map((v, k) => v * (1 - m) + fn[i * 3 + k] * m);
+    const ol = Math.hypot(...out) || 1;
+    return out.map((v) => v / ol);
+  };
+}
+
 const headJ = joints.indexOf(byName.get("Head"));
 const headPivot = W("Head");
 const handPivot = { l: W("hand_l"), r: W("hand_r") };
@@ -269,6 +356,13 @@ const g = new THREE.BufferGeometry();
 g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
 g.setIndex(new THREE.BufferAttribute(Uint32Array.from(srcIdx), 1));
 g.computeVertexNormals();
+{
+  const na = g.getAttribute("normal");
+  for (let i = 0; i < n; i++) {
+    const v = faceNormal(i, [na.getX(i), na.getY(i), na.getZ(i)]);
+    na.setXYZ(i, v[0], v[1], v[2]);
+  }
+}
 const prim = doc.createPrimitive()
   .setAttribute("POSITION", acc("VEC3", pos))
   .setAttribute("_REST", acc("VEC3", rest))

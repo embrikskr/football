@@ -202,7 +202,7 @@ vec3 faceColor(float x, float h, float z) {
     if (er < ${n3(f.eyeR)}) {
       kitRough = 0.25;
       vec2 pc = e - vec2(${n3(-f.pupilIn)}, ${n3(-f.pupilDown)});
-      return length(pc) < ${n3(f.pupilR)} ? vec3(0.05, 0.04, 0.04) : ${f.sclera ? "vec3(0.96)" : "kSkin"};
+      return length(pc * vec2(1.0, 0.72)) < ${n3(f.pupilR)} ? vec3(0.05, 0.04, 0.04) : ${f.sclera ? "vec3(0.96)" : "kSkin"};
     }
     float bx = ax - ${n3(f.browX)};
     float bh = h - ${n3(f.browH)} + ${n3(f.browArch)} * bx * bx / ${n3(f.browHalf * f.browHalf)};
