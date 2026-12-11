@@ -44,7 +44,8 @@ describe("event stream", () => {
   it("starts with kickoff, has halftime, ends with fulltime", () => {
     for (const seed of seeds) {
       const { events } = simulateMatch(match(seed));
-      expect(events[0]).toMatchObject({ t: 0, type: "kickoff", half: 1, side: "home" });
+      expect(events.slice(0, 2).map((e) => e.type)).toEqual(["tactics", "tactics"]);
+      expect(events[2]).toMatchObject({ t: 0, type: "kickoff", half: 1, side: "home" });
       expect(events.filter((e) => e.type === "halftime")).toEqual([{ t: HALF_LENGTH_MS, type: "halftime" }]);
       const h = events.findIndex((e) => e.type === "halftime");
       expect(events[h + 1]).toMatchObject({ t: HALF_LENGTH_MS, type: "kickoff", half: 2, side: "away" });
@@ -104,7 +105,10 @@ describe("event stream", () => {
         } else if (e.type === "pass") {
           expect(onPitch[e.side].has(e.from)).toBe(true);
           expect(onPitch[e.side].has(e.to)).toBe(true);
-        } else if (e.type === "shot" || e.type === "save" || e.type === "goal") {
+        } else if (e.type === "longball") {
+          expect(onPitch[e.side].has(e.from)).toBe(true);
+          expect(onPitch[e.side].has(e.to)).toBe(true);
+        } else if (e.type === "shot" || e.type === "save" || e.type === "goal" || e.type === "counter") {
           expect(onPitch[e.side].has(e.by)).toBe(true);
         } else if (e.type === "tackle") {
           expect(onPitch[e.side].has(e.by)).toBe(true);
@@ -123,11 +127,11 @@ describe("event stream", () => {
 });
 
 describe("balance", () => {
-  it("gives a sensible number of goals", () => {
+  it("gives 6 to 10 goals per match", () => {
     const { goals } = runMany(500, 70, 70);
     const avg = goals / 500;
-    expect(avg).toBeGreaterThan(2);
-    expect(avg).toBeLessThan(8);
+    expect(avg).toBeGreaterThan(6);
+    expect(avg).toBeLessThan(10);
   });
 
   it("lets the much stronger team win most of the time", () => {
@@ -171,7 +175,10 @@ describe("validation", () => {
     a.away.players[0]!.ratings.shooting = 100;
     expect(() => simulateMatch(a)).toThrow(/between 40 and 99/);
     const b = match("v");
-    b.away.tactics.pressing = 101;
-    expect(() => simulateMatch(b)).toThrow(/tactics.pressing/);
+    (b.away.tactics as { press: string }).press = "ultra";
+    expect(() => simulateMatch(b)).toThrow(/unknown press/);
+    const c = match("v");
+    c.away.tactics.subAtEnergy = 101;
+    expect(() => simulateMatch(c)).toThrow(/subAtEnergy/);
   });
 });

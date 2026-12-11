@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "assets:players": "node scripts/build-player-assets.mjs"
+    "assets:players": "node scripts/build-player-assets.mjs",
+    "balance": "tsx scripts/balance.ts"
   },
   "repository": {
     "type": "git",
