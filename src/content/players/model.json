@@ -1,31 +1,13 @@
 {
-  "id": "base-v1",
+  "id": "stylised-v1",
   "body": "/models/players/body.glb",
   "animations": "/models/players/animations.glb",
-  "hair": "/models/players/hair.glb",
   "height": 1.85,
-  "hairMeshPattern": "hair|eyebrow",
-  "hairStyles": {
-    "short": [
-      "Hair_SimpleParted"
-    ],
-    "buzz": [
-      "Hair_Buzzed"
-    ],
-    "curly": [
-      "Hair_Buzzed",
-      "Hair_Beard"
-    ],
-    "long": [
-      "Hair_Long"
-    ],
-    "bald": [
-      "Hair_Beard"
-    ],
-    "mohawk": [
-      "Hair_Buzzed"
-    ]
-  },
+  "positionTracks": [
+    "pelvis"
+  ],
+  "positionScale": 0.843,
+  "idleSpeed": 0.6,
   "clips": {
     "idle": "Idle",
     "talk": "Talk",
@@ -35,31 +17,47 @@
     "sit": "Sit"
   },
   "bands": {
-    "boots": 0.055,
-    "socks": 0.25,
-    "sockTop": 0.265,
-    "skinLeg": 0.425,
-    "shorts": 0.535,
+    "boots": 0.07,
+    "socks": 0.232,
+    "sockTop": 0.262,
+    "skinLeg": 0.343,
+    "shorts": 0.483,
+    "chin": 0.832,
     "collar": 0.8,
-    "shirt": 0.815,
-    "neckRadius": 0.042,
-    "cuff": 0.3,
-    "stripe": 0.094,
-    "numberLow": 0.62,
-    "numberSize": 0.15
+    "shirt": 0.81,
+    "neckRadius": 0.036,
+    "sleeve": 0.33,
+    "longSleeve": 0.97,
+    "cuff": 0.035,
+    "stripe": 0.1,
+    "numberLow": 0.6,
+    "numberSize": 0.14
   },
-  "smoothPasses": 6,
-  "inflate": {
-    "shirt": 0.008,
-    "shorts": 0.012,
-    "socks": 0.003,
-    "boots": 0.004
-  },
-  "proportions": {
-    "Head": 1.13,
-    "hand_l": 1.15,
-    "hand_r": 1.15,
-    "foot_l": 1.1,
-    "foot_r": 1.1
+  "face": {
+    "hairBack": 0.877,
+    "hairFront": 0.945,
+    "hairZBack": -0.01,
+    "hairZFront": 0.048,
+    "earX": 0.059,
+    "earTop": 0.925,
+    "frontZ": 0.035,
+    "eyeX": 0.0237,
+    "eyeH": 0.9126,
+    "eyeR": 0.0075,
+    "pupilR": 0.0042,
+    "pupilIn": 0.001,
+    "pupilDown": 0.0005,
+    "browX": 0.024,
+    "browH": 0.9265,
+    "browHalf": 0.0135,
+    "browThick": 0.0028,
+    "browArch": 0.002,
+    "mouthH": 0.861,
+    "mouthCurve": 0.002,
+    "mouthHalf": 0.011,
+    "mouthThick": 0.0018,
+    "sclera": true,
+    "highlight": false,
+    "mouthShade": 0.45
   }
 }
