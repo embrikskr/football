@@ -124,3 +124,14 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 5. **KI-bud.** KI-klubbene svarer med en gang. Vi ser på bud mot slutten senere.
 6. **Straffer og dødballer.** Rollene er droppet til motoren har dødballer.
 7. **Mentalitet.** Fjernet. Press, pasninger og tempo dekker det samme.
+
+## Trening og spillerutvikling (valgte standarder)
+
+- Utvikling skjer etter hver kampdag, uten tilfeldighet (src/game/training.ts).
+- Fart etter alder: til og med 18 år raskest, nesten ingenting fra 28, null fra 30. Nedgang fra 30 skjer ved sesongslutt som før.
+- Hver spiller har et talenttak. De siste 10 poengene under taket gir gradvis mindre, og taket passeres aldri. Akademispillere får høyt tak.
+- Treningsmengde for hele laget: Rolig (halv utvikling, +8 % form), Normal, Hard (1,5x utvikling, −8 % form).
+- Fokus per spiller: Allsidig, én egenskap (2,5x på den, 0,5x på de andre), eller Hvile (ingen trening, +12 % form).
+- Spilletid gir ekstra utvikling, fordelt jevnt på egenskapene.
+- KI-klubber trener på normal og allsidig.
+- Ikke med ennå: kostnad for treningsanlegg, individuelle instrukser i kamp.
