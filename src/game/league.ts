@@ -7,6 +7,7 @@ import { manOfTheMatch, matchGrades } from "./grades";
 import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
 import { resolveAuctions } from "./market";
+import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
 import { addCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
@@ -166,8 +167,10 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   const done = new Set(played.map((p) => `${p.input.home.id}-${p.input.away.id}`));
   const records: MatchRecord[] = [];
   const playedIds = new Set<string>();
+  const minutes: Record<string, number> = {};
   for (const p of played) {
     records.push(recordMatch(next, round, p.input, p.result, true));
+    Object.assign(minutes, minutesShare(p.input, p.result));
     for (const s of ["home", "away"] as const) p.input[s].players.forEach((x) => playedIds.add(x.id));
   }
   for (const [h, a] of next.schedule[round] ?? []) {
@@ -175,14 +178,26 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     const { input, controllers } = leagueMatch(next, round, h, a);
     const result = simulateMatch(input, controllers);
     records.push(recordMatch(next, round, input, result, true));
+    Object.assign(minutes, minutesShare(input, result));
     for (const s of ["home", "away"] as const) input[s].players.forEach((x) => playedIds.add(x.id));
   }
   // Older replays are dropped to keep the saved game small.
   next.results = [...next.results.map((r) => (r.round < round - 1 ? { ...r, replay: undefined } : r)), ...records];
 
   // Recovery: everyone gets energy back before the next match day; players who rested are fully fresh.
+  // The training plan moves this up or down (hard training costs energy, rest gives more).
   for (const c of next.clubs) {
-    c.players = c.players.map((p) => ({ ...p, form: Math.min(100, Math.round(p.form + (playedIds.has(p.id) ? RECOVERY.played : RECOVERY.rested))) }));
+    c.players = c.players.map((p) => {
+      const base = playedIds.has(p.id) ? RECOVERY.played : RECOVERY.rested;
+      return { ...p, form: Math.max(0, Math.min(100, Math.round(p.form + recoveryFor(c, p, base)))) };
+    });
+  }
+
+  // Training: every club develops its players, with match minutes adding to it.
+  const myGrowth: Growth[] = [];
+  for (const c of next.clubs) {
+    const g = trainClub(c, minutes);
+    if (c.id === next.myId) myGrowth.push(...g);
   }
 
   // Money: one round's share of income and wages, for every human club.
@@ -200,6 +215,16 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   }
   const me = next.clubs.find((c) => c.id === next.myId);
   const tired = me ? me.players.filter((p) => p.form < 60) : [];
+  if (myGrowth.length) {
+    const by = new Map<string, string[]>();
+    for (const g of myGrowth) by.set(g.name, [...(by.get(g.name) ?? []), `${FOCUS_LABEL[g.rating].toLowerCase()} ${g.to}`]);
+    news.push({
+      id: `n-dev-${next.season}-${round}`,
+      kind: "stall",
+      title: `${[...by.keys()].map((n) => n.split(" ")[0]).join(", ")} ble bedre på trening`,
+      detail: [...by.entries()].map(([n, l]) => `${n.split(" ")[0]}: ${l.join(", ")}`).join(" · "),
+    });
+  }
   if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
 
   next.round = round + 1;
@@ -262,20 +287,23 @@ export function ageClub(me: Club, seed: string, season: number, division: number
       retired.push(p.name);
       return [];
     }
-    const change = age <= 21 ? rng.int(2, 5) : age <= 24 ? rng.int(1, 3) : age <= 29 ? rng.int(-1, 1) : age <= 32 ? rng.int(-3, -1) : rng.int(-5, -3);
+    // Growth happens through training during the season (training.ts). Here only decline from 30.
+    const change = age <= 29 ? 0 : age <= 32 ? rng.int(-3, -1) : rng.int(-5, -3);
     const ratings = { ...p.ratings };
     for (const k of Object.keys(ratings) as (keyof typeof ratings)[]) {
+      if (change === 0) break;
       if (k === "keeper" && p.pos !== "K") continue;
       ratings[k] = Math.max(40, Math.min(99, ratings[k] + change + rng.int(-1, 1)));
     }
     const skill = p.pos === "K" ? ratings.keeper : Math.round((ratings.skudd + ratings.pasning + ratings.forsvar + ratings.fart + ratings.utholdenhet) / 5);
-    return [{ ...p, age, ratings, skill, form: 100, goals: 0, assists: 0, games: 0, grades: [], contract: Math.max(0, p.contract - 1), eligibleFromRound: 0 }];
+    return [{ ...p, age, ratings, skill, form: 100, goals: 0, assists: 0, games: 0, grades: [], contract: Math.max(0, p.contract - 1), eligibleFromRound: 0, seasonGrowth: 0 }];
   });
   let academy: string | undefined;
   if (me.players.length < SQUAD_MAX) {
     const level = (DIVISION_LEVEL[division] ?? 60) - 8;
     const kid = makePlayers(`ak-${me.id}-s${season}`, level, seed)[rng.int(1, 7)]!;
-    me.players.push({ ...kid, age: 16 + rng.int(0, 1), role: "reserve", trait: "Akademispiller", shirt: 20 + season });
+    // Academy players are the club's long-term project: low today, a high ceiling.
+    me.players.push({ ...kid, age: 16 + rng.int(0, 1), role: "reserve", trait: "Akademispiller", shirt: 20 + season, potential: Math.min(95, kid.skill + rng.int(16, 26)) });
     academy = kid.name;
   }
   me.players = normaliseRoles(me.players);

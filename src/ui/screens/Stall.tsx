@@ -7,11 +7,13 @@ import { myClub } from "@/game/league";
 import { canList } from "@/game/market";
 import { incomeFor, valueFor, wageFor } from "@/game/economy";
 import { POS_LABEL } from "@/game/players";
-import type { SquadPlayer as MockPlayer, SquadRole } from "@/game/types";
+import { ROUNDS, type SquadPlayer as MockPlayer, type SquadRole } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
 import { kits } from "@/ui/mock/content";
 import { Portrait } from "@/ui/kit/art";
-import { AttrBar, Coins, FormBar, nf, Panel, SkillBadge, Sticker } from "@/ui/kit/ui";
+import { AttrBar, Coins, FormBar, nf, Panel, Segmented, SkillBadge, Sticker } from "@/ui/kit/ui";
+import { ageRate, expectedPerRound, FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL, potentialLabel, TRAINING } from "@/game/training";
+import type { Intensity } from "@/game/types";
 import { useGame } from "@/ui/state/game";
 import "./stall.css";
 
@@ -20,6 +22,17 @@ const GROUPS: { role: SquadRole; label: string; hint: string }[] = [
   { role: "bench", label: "Benk", hint: "Flygende bytter" },
   { role: "reserve", label: "Reserver", hint: "Ikke i kamptroppen" },
 ];
+
+const INTENSITY_NOTE: Record<Intensity, string> = {
+  light: `Halv utvikling. Alle får ${TRAINING.intensity.light.recovery} % ekstra form mellom kampene.`,
+  normal: "Vanlig utvikling og vanlig restitusjon.",
+  hard: `Halvannen gang så rask utvikling, men alle får ${-TRAINING.intensity.hard.recovery} % mindre form mellom kampene.`,
+};
+
+function restGain(x: number): string {
+  if (x < 0.5) return "Under ett poeng i ferdighet resten av sesongen med denne planen.";
+  return `Ca. +${Math.round(x)} i ferdighet resten av sesongen med denne planen.`;
+}
 
 const ATTR_LABEL: Record<keyof MockPlayer["ratings"], string> = {
   skudd: "Skudd",
@@ -52,6 +65,8 @@ function Row({ p, selected, onSelect, onHover }: { p: MockPlayer; selected: bool
         </b>
         <small>
           {POS_LABEL[p.pos]} · {p.age} år
+          {p.focus === "rest" ? " · hviler" : p.focus && p.focus !== "balanced" ? ` · ${FOCUS_LABEL[p.focus].toLowerCase()}` : ""}
+          {(p.seasonGrowth ?? 0) > 0 && <em className="srow__grow"> +{p.seasonGrowth}</em>}
         </small>
       </span>
       <span className="srow__form">
@@ -83,6 +98,11 @@ export function StallScreen() {
     if (!ok.ok) return say(ok.reason ?? "Kan ikke selges nå.");
     void act({ type: "listPlayer", playerId: p.id }).then((r) => say(r.message));
   };
+  const intensity: Intensity = me.training?.intensity ?? "normal";
+  const setIntensity = (v: Intensity) => void act({ type: "setTraining", intensity: v }).then((r) => say(r.message));
+  const setFocus = (f: NonNullable<MockPlayer["focus"]>) => void act({ type: "setFocus", playerId: p.id, focus: f }).then((r) => say(r.message));
+  const focus = p.focus ?? "balanced";
+  const perRound = expectedPerRound(me, p, p.role === "start" ? 0.8 : p.role === "bench" ? 0.3 : 0);
   const say = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(null), 2600);
@@ -104,6 +124,13 @@ export function StallScreen() {
             <b>{Math.round(players.reduce((s, x) => s + x.age, 0) / players.length)}</b>
             <small>Snittalder</small>
           </div>
+        </div>
+        <div className="train">
+          <div className="train__top">
+            <span className="eyebrow">Trening mellom kampene</span>
+            <Segmented options={INTENSITIES} value={intensity} onChange={setIntensity} labels={INTENSITY_LABEL} />
+          </div>
+          <small className="muted">{INTENSITY_NOTE[intensity]}</small>
         </div>
         {GROUPS.map((grp) => (
           <div key={grp.role} className="sgroup">
@@ -184,8 +211,31 @@ export function StallScreen() {
           {(Object.keys(ATTR_LABEL) as (keyof MockPlayer["ratings"])[])
             .filter((k) => (p.pos === "K" ? true : k !== "keeper"))
             .map((k) => (
-              <AttrBar key={k} label={ATTR_LABEL[k]} value={p.ratings[k]} />
+              <AttrBar key={k} label={ATTR_LABEL[k]} value={p.ratings[k]} hl={focus === k} />
             ))}
+        </div>
+
+        <div className="pd__train">
+          <div className="pd__train-head">
+            <span className="eyebrow">Treningsfokus</span>
+            <span className="muted small">Talent {potentialLabel(p)}</span>
+          </div>
+          <div className="chips">
+            {focusOptions(p.pos).map((f) => (
+              <button key={f} className={`chip${focus === f ? " is-on" : ""}`} onClick={() => setFocus(f)}>
+                {FOCUS_LABEL[f]}
+              </button>
+            ))}
+          </div>
+          <small className="muted">
+            {focus === "rest"
+              ? `Trener ikke. Får ${TRAINING.restRecovery} % ekstra form mellom kampene, og lærer bare av kampene han spiller.`
+              : ageRate(p.age) === 0
+                ? "For gammel til å bli bedre. Trening holder ham i gang, men fra 30 år går ferdigheten sakte ned."
+                : perRound < 0.02
+                  ? "Har nådd taket sitt. Han blir ikke bedre, uansett trening."
+                  : `${restGain(perRound * Math.max(0, ROUNDS - world.round))}${(p.seasonGrowth ?? 0) > 0 ? ` +${p.seasonGrowth} så langt denne sesongen.` : ""} Unge spillere og spilletid gir mest.`}
+          </small>
         </div>
 
         <div className="pd__grades">

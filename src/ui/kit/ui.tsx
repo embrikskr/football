@@ -51,9 +51,9 @@ export function FormBar({ value }: { value: number }) {
   );
 }
 
-export function AttrBar({ label, value }: { label: string; value: number }) {
+export function AttrBar({ label, value, hl = false }: { label: string; value: number; hl?: boolean }) {
   return (
-    <div className="attr">
+    <div className={`attr${hl ? " attr--hl" : ""}`}>
       <span className="attr__label">{label}</span>
       <span className="attr__track">
         <span className={`attr__fill attr__fill--${tierOf(value)}`} style={{ width: `${((value - 0) / 99) * 100}%` }} />

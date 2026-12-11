@@ -6,13 +6,16 @@
 import type { Tactics } from "@/engine/types";
 import { canList, listPlayer, placeBid } from "./market";
 import { setRole } from "./players";
-import type { SquadRole, TacticRule, World } from "./types";
+import { FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL } from "./training";
+import type { Focus, Intensity, SquadRole, TacticRule, World } from "./types";
 
 export type Action =
   | { type: "saveTactics"; tactics: Tactics; rules: TacticRule[]; captain: string }
   | { type: "setRole"; playerId: string; role: SquadRole }
   | { type: "listPlayer"; playerId: string }
-  | { type: "bid"; auctionId: string; amount: number };
+  | { type: "bid"; auctionId: string; amount: number }
+  | { type: "setTraining"; intensity: Intensity }
+  | { type: "setFocus"; playerId: string; focus: Focus };
 
 export interface ActionResult {
   world: World;
@@ -58,6 +61,22 @@ export function applyAction(w: World, a: Action): ActionResult {
       if (!ok.ok) return { world: w, ok: false, message: ok.reason };
       const p = me.players.find((x) => x.id === a.playerId)!;
       return { world: listPlayer(w, a.playerId), ok: true, message: `${p.name} er lagt ut på auksjon. Den avsluttes etter neste kampdag.` };
+    }
+    case "setTraining": {
+      if (!INTENSITIES.includes(a.intensity)) return { world: w, ok: false, message: "Ukjent treningsmengde." };
+      const next = structuredClone(w);
+      next.clubs.find((x) => x.id === next.myId)!.training = { intensity: a.intensity };
+      return { world: next, ok: true, message: `Treningen er satt til ${INTENSITY_LABEL[a.intensity].toLowerCase()}.` };
+    }
+    case "setFocus": {
+      const p = me.players.find((x) => x.id === a.playerId);
+      if (!p) return { world: w, ok: false, message: "Ukjent spiller." };
+      if (!focusOptions(p.pos).includes(a.focus)) return { world: w, ok: false, message: "Den treningen passer ikke for posisjonen." };
+      const next = structuredClone(w);
+      const c = next.clubs.find((x) => x.id === next.myId)!;
+      c.players = c.players.map((x) => (x.id === a.playerId ? { ...x, focus: a.focus } : x));
+      const first = p.name.split(" ")[0];
+      return { world: next, ok: true, message: a.focus === "rest" ? `${first} hviler fra trening.` : `${first} trener ${FOCUS_LABEL[a.focus].toLowerCase()}.` };
     }
     case "bid": {
       const r = placeBid(w, a.auctionId, Math.round(a.amount));

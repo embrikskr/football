@@ -20,6 +20,11 @@ export interface Ratings {
   keeper: number;
 }
 
+/** How hard the club trains between match days. */
+export type Intensity = "light" | "normal" | "hard";
+/** What a player trains on. "rest" skips training to recover. */
+export type Focus = "balanced" | keyof Ratings | "rest";
+
 export interface SquadPlayer {
   id: string;
   name: string;
@@ -46,6 +51,14 @@ export interface SquadPlayer {
   trait?: string;
   /** Round number from which this player may play league matches. */
   eligibleFromRound?: number;
+  /** Talent ceiling for the overall skill. Set the first time the player trains. */
+  potential?: number;
+  /** Training focus. Missing means balanced. */
+  focus?: Focus;
+  /** Progress towards the next point, per rating (0..1). */
+  dev?: Partial<Record<keyof Ratings, number>>;
+  /** Skill points gained this season, shown in the squad screen. */
+  seasonGrowth?: number;
 }
 
 export type ManagerKind = "me" | "habit" | "smart";
@@ -83,6 +96,8 @@ export interface Club {
   players: SquadPlayer[];
   tactics: Tactics;
   rules: TacticRule[];
+  /** Training plan. Missing means normal intensity. */
+  training?: { intensity: Intensity };
   /** Money of a human club. For the club in `World.myId`, `World.cash` mirrors it. */
   cash?: number;
   /** Signed-in owner of a human club (server only). */
