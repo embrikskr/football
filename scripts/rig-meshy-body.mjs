@@ -43,15 +43,15 @@ const L = {
 const WRIST_L = [0.575, 1.0, -0.045];
 const HAND_TIP_L = [0.665, 0.9, -0.04];
 const ANKLE_Y = 0.1;
-const HEAD_SCALE = 0.8;
-const HAND_SCALE = 0.8;
-const FACE = { low: 1.6, high: 1.785, halfWidth: 0.1, back: 0.0, passes: 200 };
-const NOSE = { halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.1, keep: 0.004 };
+const HEAD_SCALE = 1; // 0.8 tried for adult proportions; the user preferred the original
+const HAND_SCALE = 1;
+const FACE = { enabled: false, low: 1.6, high: 1.785, halfWidth: 0.1, back: 0.0, passes: 200 };
+const NOSE = { enabled: false, halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.1, keep: 0.004 };
 const HEAD_TOP = 1.9;
 
 // Longer legs: everything below the hips is stretched, everything above moves up with it.
 // Landmarks above are measured on the original mesh and go through the same mapping.
-const LEG_STRETCH = 1.12;
+const LEG_STRETCH = 1; // 1.12 tried; see HEAD_SCALE
 const HIP_Y = 0.78;
 const ly = (y) => (y < HIP_Y ? y * LEG_STRETCH : y + HIP_Y * (LEG_STRETCH - 1));
 const original = Float32Array.from(pos);
@@ -223,7 +223,7 @@ const rest = original;
 
 let faceNormal = null; // (i) => [nx, ny, nz] blended towards the fitted face surface, set below
 // Face: smooth away the modelled nose, brow ridge and eye bumps so painted features read cleanly.
-{
+if (FACE.enabled) {
   const mask = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const x = Math.abs(original[i * 3]), y = original[i * 3 + 1], z = original[i * 3 + 2];
@@ -321,7 +321,7 @@ const handJ = { l: joints.indexOf(byName.get("hand_l")), r: joints.indexOf(byNam
 for (let i = 0; i < n; i++) {
   let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
   // Nose: pull the tip back towards the face so only a soft bump is left.
-  if (Math.abs(x) < NOSE.halfWidth && y > NOSE.low && y < NOSE.high) {
+  if (NOSE.enabled && Math.abs(x) < NOSE.halfWidth && y > NOSE.low && y < NOSE.high) {
     const along = Math.sin(((y - NOSE.low) / (NOSE.high - NOSE.low)) * Math.PI);
     const across = 1 - Math.abs(x) / NOSE.halfWidth;
     const limit = NOSE.face + NOSE.keep * along * across;
@@ -367,7 +367,7 @@ g.computeVertexNormals();
 {
   const na = g.getAttribute("normal");
   for (let i = 0; i < n; i++) {
-    const v = faceNormal(i, [na.getX(i), na.getY(i), na.getZ(i)]);
+    const v = !faceNormal ? [na.getX(i), na.getY(i), na.getZ(i)] : faceNormal(i, [na.getX(i), na.getY(i), na.getZ(i)]);
     na.setXYZ(i, v[0], v[1], v[2]);
   }
 }

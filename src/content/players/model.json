@@ -3,8 +3,11 @@
   "body": "/models/players/body.glb",
   "animations": "/models/players/animations.glb",
   "height": 1.85,
-  "positionTracks": ["pelvis"],
-  "positionScale": 0.942,
+  "positionTracks": [
+    "pelvis"
+  ],
+  "positionScale": 0.843,
+  "idleSpeed": 0.6,
   "clips": {
     "idle": "Idle",
     "talk": "Talk",
@@ -40,20 +43,21 @@
     "frontZ": 0.035,
     "eyeX": 0.0237,
     "eyeH": 0.9126,
-    "eyeR": 0.0088,
-    "sclera": true,
-    "pupilR": 0.0066,
-    "pupilIn": 0.0,
-    "pupilDown": 0.0008,
+    "eyeR": 0.0075,
+    "pupilR": 0.0042,
+    "pupilIn": 0.001,
+    "pupilDown": 0.0005,
     "browX": 0.024,
-    "browH": 0.928,
-    "browHalf": 0.0105,
-    "browThick": 0.0013,
-    "browArch": 0.001,
+    "browH": 0.9265,
+    "browHalf": 0.0135,
+    "browThick": 0.0028,
+    "browArch": 0.002,
     "mouthH": 0.861,
-    "mouthCurve": 0.0035,
-    "mouthShade": 1.0,
-    "mouthHalf": 0.016,
-    "mouthThick": 0.0028
+    "mouthCurve": 0.002,
+    "mouthHalf": 0.011,
+    "mouthThick": 0.0018,
+    "sclera": true,
+    "highlight": false,
+    "mouthShade": 0.45
   }
 }

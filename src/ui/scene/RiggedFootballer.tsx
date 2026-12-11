@@ -14,12 +14,14 @@ import { kitGeometry, kitMaterial } from "./kitBody";
  * The body is one untextured mesh; kitBody.ts paints kit, skin, hair and face on it.
  */
 
+// Lineups pose calmly: every standing pose uses the same quiet idle, slowed down, with a different
+// start time per player so they don't move in step. Livelier clips (talk, celebrate) are for later.
 const CLIP_FOR_POSE: Record<FootballerProps["pose"], keyof typeof model.clips> = {
   relaxed: "idle",
-  hips: "talk",
+  hips: "idle",
   ball: "idle",
   crossed: "idle",
-  wave: "celebrate",
+  wave: "idle",
 };
 
 export function RiggedFootballer(props: FootballerProps) {
@@ -72,6 +74,7 @@ export function RiggedFootballer(props: FootballerProps) {
     const action = actions[wanted] ?? actions[model.clips.idle] ?? Object.values(actions)[0];
     if (!action) return;
     action.reset().fadeIn(0.3).play();
+    action.timeScale = model.idleSpeed;
     action.time = (phase * 0.37) % action.getClip().duration;
     return () => {
       action.fadeOut(0.3);
