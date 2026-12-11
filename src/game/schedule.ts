@@ -22,7 +22,9 @@ export function roundRobin(ids: string[], seed: string): [string, string][][] {
       const a = lineup[i]!;
       const b = lineup[n - 1 - i]!;
       // Alternate home and away so nobody plays many home games in a row.
-      round.push((r + i) % 2 === 0 ? [a, b] : [b, a]);
+      // Teams move one slot per round, so flipping by slot parity alternates home and away.
+      const flip = i === 0 ? r % 2 === 1 : i % 2 === 1;
+      round.push(flip ? [b, a] : [a, b]);
     }
     first.push(round);
     rot.unshift(rot.pop()!);

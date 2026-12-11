@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { GameProvider, useGame } from "@/ui/state/game";
 import { TopNav } from "@/ui/hub/TopNav";
 import type { SceneMode } from "@/ui/scene/SceneHost";
+import { WorldProvider } from "@/ui/state/world";
+import { LiveRunner } from "@/ui/match/LiveRunner";
 
 const SceneHost = dynamic(() => import("@/ui/scene/SceneHost"), { ssr: false });
 
@@ -37,14 +39,19 @@ function SceneLayer({ mode }: { mode: SceneMode }) {
 export function GameShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const mode = modeFor(path);
+  // The match view draws its own pitch; the 3D stadium is not needed behind it.
+  const inMatch = path.startsWith("/kamp");
   return (
-    <GameProvider>
-      <div className={`shell shell--${mode}`}>
-        <SceneLayer mode={mode} />
-        <div className="shell__shade" />
-        <TopNav />
-        <div className="shell__content">{children}</div>
-      </div>
-    </GameProvider>
+    <WorldProvider>
+      <GameProvider>
+        <div className={`shell shell--${mode}${inMatch ? " shell--match" : ""}`}>
+          {!inMatch && <SceneLayer mode={mode} />}
+          <div className="shell__shade" />
+          <TopNav />
+          <div className="shell__content">{children}</div>
+          <LiveRunner />
+        </div>
+      </GameProvider>
+    </WorldProvider>
   );
 }

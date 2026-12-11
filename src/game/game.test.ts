@@ -144,3 +144,21 @@ describe("highlights", () => {
     expect(clipsLength(clips)).toBeGreaterThanOrEqual(20_000);
   });
 });
+
+describe("roles", () => {
+  it("swaps a player into a full starting five", async () => {
+    const { setRole } = await import("./players");
+    const w = fresh();
+    const next = setRole(myClub(w).players, "p6", "start");
+    expect(next.filter((p) => p.role === "start")).toHaveLength(5);
+    expect(next.find((p) => p.id === "p6")!.role).toBe("start");
+    expect(next.filter((p) => p.role === "bench")).toHaveLength(3);
+  });
+  it("swaps keepers", async () => {
+    const { setRole } = await import("./players");
+    const w = fresh();
+    const next = setRole(myClub(w).players, "p9", "start");
+    expect(next.filter((p) => p.role === "start" && p.pos === "K").map((p) => p.id)).toEqual(["p9"]);
+    expect(next.find((p) => p.id === "p1")!.role).toBe("reserve");
+  });
+});

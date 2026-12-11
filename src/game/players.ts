@@ -141,3 +141,42 @@ export const TEMPO_LABEL = { slow: "rolig tempo", normal: "normalt tempo", fast:
 export function tacticSummary(t: Tactics): string {
   return `${t.formation} · ${PRESS_LABEL[t.press]} · ${STYLE_LABEL[t.style]}`;
 }
+
+const LIMIT: Record<SquadPlayer["role"], number> = { start: 5, bench: BENCH_SIZE, reserve: 99 };
+
+/**
+ * Moves a player to a new group. If the group is full, the player there who
+ * fits best (same position, then lowest form) swaps into the old group.
+ * The starting five always keeps exactly one keeper.
+ */
+export function setRole(players: SquadPlayer[], id: string, role: SquadPlayer["role"]): SquadPlayer[] {
+  const out = players.map((p) => ({ ...p }));
+  const p = out.find((x) => x.id === id);
+  if (!p || p.role === role) return out;
+  const from = p.role;
+  const group = out.filter((x) => x.role === role);
+  const keeperSwap = role === "start" && p.pos === "K" ? group.find((x) => x.pos === "K") : undefined;
+  const outfieldIntoStart = role === "start" && p.pos !== "K";
+  if (keeperSwap) {
+    keeperSwap.role = from;
+  } else if (group.length >= LIMIT[role]) {
+    const pool = group.filter((x) => (outfieldIntoStart ? x.pos !== "K" : true));
+    const swap = [...pool].sort((a, b) => Number(b.pos === p.pos) - Number(a.pos === p.pos) || a.form - b.form)[0];
+    if (swap) swap.role = from;
+  }
+  if (from === "start" && p.pos === "K") {
+    // Taking the keeper out: bring in the best other keeper.
+    const k = out.filter((x) => x.pos === "K" && x.id !== p.id).sort((a, b) => b.skill - a.skill)[0];
+    if (k) {
+      if (k.role === role) k.role = "start";
+      else {
+        const was = k.role;
+        k.role = "start";
+        p.role = was === "start" ? role : was;
+        return out;
+      }
+    }
+  }
+  p.role = role;
+  return out;
+}

@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club, players, POS_LABEL, valueFor, wageFor, type MockPlayer, type SquadRole } from "@/ui/mock/club";
+import { club } from "@/ui/mock/club";
+import { myClub } from "@/game/league";
+import { canList, listPlayer } from "@/game/market";
+import { incomeFor, valueFor, wageFor } from "@/game/economy";
+import { POS_LABEL, setRole } from "@/game/players";
+import type { SquadPlayer as MockPlayer, SquadRole } from "@/game/types";
+import { useWorld } from "@/ui/state/world";
 import { kits } from "@/ui/mock/content";
 import { Portrait } from "@/ui/kit/art";
 import { AttrBar, Coins, FormBar, nf, Panel, SkillBadge, Sticker } from "@/ui/kit/ui";
@@ -59,10 +65,29 @@ function Row({ p, selected, onSelect, onHover }: { p: MockPlayer; selected: bool
 
 export function StallScreen() {
   const g = useGame();
+  const { world, setWorld } = useWorld();
+  const me = myClub(world);
+  const players = me.players;
+  const income = incomeFor(world.division);
   const [toast, setToast] = useState<string | null>(null);
   const p = players.find((x) => x.id === g.selectedId) ?? players[0]!;
   const wages = players.reduce((s, x) => s + wageFor(x.skill), 0);
-  const avg = Math.round(players.filter((x) => x.role === "start").reduce((s, x) => s + x.skill, 0) / 5);
+  const starters = players.filter((x) => x.role === "start");
+  const avg = Math.round(starters.reduce((s, x) => s + x.skill, 0) / Math.max(1, starters.length));
+  const listed = world.auctions.some((a) => a.player.id === p.id);
+  const move = (role: SquadRole) => {
+    const next = structuredClone(world);
+    const c = next.clubs.find((x) => x.id === next.myId)!;
+    c.players = setRole(c.players, p.id, role);
+    setWorld(next);
+    say(role === "start" ? `${p.name} starter neste kamp.` : role === "bench" ? `${p.name} er på benken.` : `${p.name} hviler som reserve.`);
+  };
+  const sell = () => {
+    const ok = canList(world, p.id);
+    if (!ok.ok) return say(ok.reason ?? "Kan ikke selges nå.");
+    setWorld(listPlayer(world, p.id));
+    say(`${p.name} er lagt ut på auksjon. Den avsluttes etter neste kampdag.`);
+  };
   const say = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(null), 2600);
@@ -70,14 +95,14 @@ export function StallScreen() {
 
   return (
     <main className="page stall">
-      <Panel eyebrow={`${club.name} · ${players.length} spillere`} title="Stall" className="stall__list rise">
+      <Panel eyebrow={`${me.name} · ${players.length} av 10 spillere`} title="Stall" className="stall__list rise">
         <div className="stall__summary">
           <div className="stat">
             <b>{avg}</b>
             <small>Snitt startfemmer</small>
           </div>
           <div className="stat">
-            <b>{club.formation}</b>
+            <b>{me.tactics.formation}</b>
             <small>Formasjon</small>
           </div>
           <div className="stat">
@@ -102,13 +127,13 @@ export function StallScreen() {
           <div className="wagebar__top">
             <span>Lønn per sesong</span>
             <span>
-              <Coins value={wages} /> <span className="muted">av</span> <Coins value={club.income} />
+              <Coins value={wages} /> <span className="muted">av</span> <Coins value={income} />
             </span>
           </div>
           <div className="wagebar__track">
-            <span style={{ width: `${(wages / club.income) * 100}%` }} />
+            <span style={{ width: `${Math.min(100, (wages / income) * 100)}%` }} />
           </div>
-          <small className="muted">Lønn kan ikke overstige inntekten. Du har {nf.format(club.income - wages)} til nye spillere.</small>
+          <small className="muted">Lønn kan ikke overstige inntekten. Du har {nf.format(income - wages)} til nye lønninger.</small>
         </div>
       </Panel>
 
@@ -151,7 +176,7 @@ export function StallScreen() {
             <small>Målgivende</small>
           </div>
           <div className="stat">
-            <b>{(p.grades.reduce((a, b) => a + b, 0) / p.grades.length).toFixed(1)}</b>
+            <b>{p.grades.length ? (p.grades.reduce((a, b) => a + b, 0) / p.grades.length).toFixed(1).replace(".", ",") : "–"}</b>
             <small>Snittkarakter</small>
           </div>
           <div className="stat">
@@ -169,7 +194,7 @@ export function StallScreen() {
         </div>
 
         <div className="pd__grades">
-          <span className="eyebrow">Siste fem kamper</span>
+          <span className="eyebrow">Siste fem kamper{p.grades.length === 0 ? " · ingen ennå" : ""}</span>
           <div>
             {p.grades.map((gr, i) => (
               <span key={i} className={`grade grade--${gr >= 8 ? "hi" : gr >= 6 ? "mid" : "lo"}`}>
@@ -200,17 +225,29 @@ export function StallScreen() {
           <div className="note note--warn">
             {icons.bell}
             <span>
-              {p.name.split(" ")[0]} er sliten. Spillere som starter hver kamp mister form. Hvil ham én kamp eller sett inn en forhåndsinstruks.
+              {p.name.split(" ")[0]} er sliten. Spillere som starter hver kamp mister form og henter bare 12 % mellom kampene. Én kamp hvile gir 35 %.
             </span>
           </div>
         )}
 
         <div className="pd__actions">
-          <button className="btn btn--lime" onClick={() => say(p.role === "start" ? `${p.name} hviler neste kamp.` : `${p.name} er satt i startfemmeren.`)}>
-            {p.role === "start" ? "Hvil neste kamp" : "Sett i startfemmer"}
-          </button>
-          <button className="btn btn--ghost" onClick={() => say(`${p.name} er lagt ut på auksjon i 24 timer.`)}>
-            {icons.gavel} Legg ut
+          {p.role !== "start" && (
+            <button className="btn btn--lime" onClick={() => move("start")} disabled={(p.eligibleFromRound ?? 0) > world.round}>
+              Sett i startfemmer
+            </button>
+          )}
+          {p.role !== "bench" && p.pos !== "K" && (
+            <button className="btn btn--ghost" onClick={() => move("bench")}>
+              Til benken
+            </button>
+          )}
+          {p.role !== "reserve" && (
+            <button className="btn btn--ghost" onClick={() => move("reserve")}>
+              Hvil neste kamp
+            </button>
+          )}
+          <button className="btn btn--ghost" onClick={sell} disabled={listed}>
+            {icons.gavel} {listed ? "Lagt ut" : "Legg ut for salg"}
           </button>
         </div>
       </Panel>

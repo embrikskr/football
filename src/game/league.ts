@@ -142,7 +142,7 @@ export function recordMatch(w: World, round: number, input: MatchInput, result: 
     score: [result.score.home, result.score.away],
     scorers,
     ...(motm ? { motm } : {}),
-    ...(keepReplay ? { replay: { events: result.events, lineups, bench: { home: input.home.bench, away: input.away.bench }, people, grades } } : {}),
+    ...(keepReplay ? { replay: { events: result.events, lineups, bench: { home: input.home.bench, away: input.away.bench }, people, grades, stats: result.stats } } : {}),
   };
 }
 

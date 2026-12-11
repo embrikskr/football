@@ -112,6 +112,7 @@ export interface StoredReplay {
   /** id -> display info, so a replay still works after a player has left. */
   people: Record<string, { name: string; shirt: number; pos: Pos }>;
   grades: Record<string, number>;
+  stats?: import("@/engine/types").MatchResult["stats"];
 }
 
 export interface Auction {

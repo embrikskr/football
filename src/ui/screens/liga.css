@@ -321,3 +321,24 @@
     grid-template-columns: 1fr;
   }
 }
+.nextm__btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.nextm__note {
+  text-align: center;
+  margin: 0;
+  max-width: 320px;
+}
+.fxlist {
+  max-height: 340px;
+  overflow: auto;
+}
+.fx.is-next {
+  color: var(--accent);
+}
+a.fx__res:hover {
+  outline: 1px solid var(--line-2);
+}

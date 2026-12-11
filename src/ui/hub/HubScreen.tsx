@@ -2,71 +2,108 @@
 
 import Link from "next/link";
 import { countdown, dayLabel, nextKickoff } from "./time";
-import { club, cup, lastMatch, leagueTable, liveNow, nextLeague, seasonPass } from "@/ui/mock/club";
+import { cup, liveNow, seasonPass } from "@/ui/mock/club";
 import { nf, useNow } from "@/ui/kit/ui";
+import { club as clubOf, computeTable, myClub, myFixture } from "@/game/league";
+import { tacticSummary } from "@/game/players";
+import { roundDate } from "@/game/schedule";
+import { ROUNDS, type World } from "@/game/types";
+import { useWorld } from "@/ui/state/world";
 import "./hub.css";
 
-function NextMatch({ now }: { now: Date | null }) {
-  const at = now ? nextKickoff(now, nextLeague.kickoff, [1, 2, 3, 4, 5]) : null;
+function NextMatch({ now, world }: { now: Date | null; world: World }) {
+  const fx = myFixture(world);
+  const me = myClub(world);
+  if (!fx || world.round >= ROUNDS) {
+    return (
+      <Link href="/liga" className="hcard hcard--next">
+        <div className="hcard__top">
+          <span>Sesong {world.season} er ferdig</span>
+        </div>
+        <div className="next__teams">
+          <span>Start neste sesong</span>
+        </div>
+        <div className="hcard__foot">Opprykk, nedrykk og aldring skjer nå</div>
+      </Link>
+    );
+  }
+  const opp = clubOf(world, fx.side === "home" ? fx.away : fx.home);
+  const at = roundDate(world.seasonStart, world.round);
+  at.setHours(19, 0, 0, 0);
+  const left = now ? at.getTime() - now.getTime() : 0;
   return (
-    <Link href="/taktikk" className="hcard hcard--next">
+    <Link href="/kamp?modus=liga" className="hcard hcard--next">
       <div className="hcard__top">
-        <span>Neste kamp · runde {nextLeague.round}</span>
-        <span suppressHydrationWarning>{now && at ? dayLabel(now, at) : ""}</span>
+        <span>Neste kamp · runde {world.round + 1}</span>
+        <span suppressHydrationWarning>{now ? dayLabel(now, at) : ""}</span>
       </div>
       <div className="next__teams">
-        <span>{club.name}</span>
+        <span>{fx.side === "home" ? me.name : opp.name}</span>
         <span className="next__vs">mot</span>
-        <span>{nextLeague.opponent}</span>
+        <span>{fx.side === "home" ? opp.name : me.name}</span>
       </div>
       <div className="next__clock" suppressHydrationWarning>
-        {now && at ? countdown(at.getTime() - now.getTime()) : "–"}
+        {now && left > 0 ? countdown(left) : "Klar"}
       </div>
       <div className="hcard__foot">
-        <span className="ok-dot" /> Taktikk lagret · {nextLeague.tacticSummary}
+        <span className="ok-dot" /> {tacticSummary(me.tactics)} · trykk for å spille nå
       </div>
     </Link>
   );
 }
 
-function LastMatch() {
+function LastMatch({ world }: { world: World }) {
+  const last = [...world.results].reverse().find((r) => r.home === world.myId || r.away === world.myId);
+  if (!last) {
+    return (
+      <Link href="/trening" className="hcard">
+        <div className="hcard__top">
+          <span>Siste kamp</span>
+        </div>
+        <div className="hcard__title">Ingen kamper ennå</div>
+        <div className="hcard__foot">Test taktikken i en treningskamp</div>
+      </Link>
+    );
+  }
   return (
-    <Link href="/liga" className="hcard">
+    <Link href={last.replay ? `/kamp?vis=${last.id}` : "/liga"} className="hcard">
       <div className="hcard__top">
         <span>Siste kamp</span>
+        <span>Se sammendrag</span>
       </div>
       <div className="score">
-        <span className="score__row">
-          <span>{lastMatch.home}</span>
-          <b>{lastMatch.homeGoals}</b>
+        <span className={`score__row${last.home === world.myId ? " is-me" : ""}`}>
+          <span>{clubOf(world, last.home).name}</span>
+          <b>{last.score[0]}</b>
         </span>
-        <span className="score__row is-me">
-          <span>{lastMatch.away}</span>
-          <b>{lastMatch.awayGoals}</b>
+        <span className={`score__row${last.away === world.myId ? " is-me" : ""}`}>
+          <span>{clubOf(world, last.away).name}</span>
+          <b>{last.score[1]}</b>
         </span>
       </div>
-      <div className="hcard__foot">Kampens spiller: {lastMatch.motm}</div>
+      <div className="hcard__foot">Kampens spiller: {last.motm?.name ?? "–"}</div>
     </Link>
   );
 }
 
-function TableSpot() {
-  const pos = leagueTable.findIndex((r) => r.me) + 1;
-  const row = leagueTable[pos - 1];
+function TableSpot({ world }: { world: World }) {
+  const table = computeTable(world);
+  const pos = table.findIndex((r) => r.me) + 1;
+  const row = table[pos - 1];
   return (
     <Link href="/liga" className="hcard">
       <div className="hcard__top">
-        <span>Divisjon {club.division}</span>
+        <span>Divisjon {world.division}</span>
       </div>
       <div className="big">
         {pos}.<small>plass</small>
       </div>
       <div className="ladder" aria-hidden>
-        {leagueTable.map((r) => (
-          <i key={r.club} className={r.me ? "is-me" : ""} />
+        {table.map((r) => (
+          <i key={r.id} className={r.me ? "is-me" : ""} />
         ))}
       </div>
-      <div className="hcard__foot">{row ? row.w * 3 + row.d : 0} poeng · 2 rykker opp</div>
+      <div className="hcard__foot">{row?.pts ?? 0} poeng · 2 rykker opp</div>
     </Link>
   );
 }
@@ -112,13 +149,15 @@ function Pass() {
 
 export function HubScreen() {
   const now = useNow();
+  const { world } = useWorld();
+  const me = myClub(world);
   return (
     <main className="hub">
       <header className="hub__intro">
-        <span className="eyebrow">Fjordarena · sesong 1</span>
-        <h1 className="hub__title">{club.name}</h1>
+        <span className="eyebrow">Fjordarena · sesong {world.season}</span>
+        <h1 className="hub__title">{me.name}</h1>
         <p className="muted">
-          Startfemmer i {club.formation}. Klikk på en spiller for å se kortet.
+          Startfemmer i {me.tactics.formation}. Klikk på en spiller for å se kortet.
         </p>
       </header>
 
@@ -132,9 +171,9 @@ export function HubScreen() {
       </div>
 
       <section className="hub__cards">
-        <NextMatch now={now} />
-        <LastMatch />
-        <TableSpot />
+        <NextMatch now={now} world={world} />
+        <LastMatch world={world} />
+        <TableSpot world={world} />
         <Cup now={now} />
         <Pass />
       </section>

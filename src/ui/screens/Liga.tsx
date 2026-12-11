@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club, cup, fixtures, leagueTable, liveMatches, players } from "@/ui/mock/club";
+import { cup } from "@/ui/mock/club";
 import { Crest, Trophy } from "@/ui/kit/art";
 import { AiBadge, Panel, Segmented, Sticker } from "@/ui/kit/ui";
+import { club as clubOf, computeTable, finishRound, myFixture, startNextSeason, type TableRow } from "@/game/league";
+import { dayLabel, roundDate } from "@/game/schedule";
+import { ROUNDS, type World } from "@/game/types";
+import { getSession } from "@/ui/match/session";
+import { useWorld } from "@/ui/state/world";
 import "./liga.css";
 
-const short = (name: string) => leagueTable.find((r) => r.club === name)?.short ?? name.slice(0, 3).toUpperCase();
-const color = (name: string) => leagueTable.find((r) => r.club === name)?.color ?? "#64748b";
-
-function LeagueTable() {
+function LeagueTable({ rows }: { rows: TableRow[] }) {
   return (
     <table className="ltable">
       <thead>
@@ -29,15 +31,15 @@ function LeagueTable() {
         </tr>
       </thead>
       <tbody>
-        {leagueTable.map((r, i) => (
-          <tr key={r.club} className={`${r.me ? "is-me" : ""} ${i < 2 ? "is-up" : ""} ${i > 7 ? "is-down" : ""}`}>
+        {rows.map((r, i) => (
+          <tr key={r.id} className={`${r.me ? "is-me" : ""} ${i < 2 ? "is-up" : ""} ${i > 7 ? "is-down" : ""}`}>
             <td>
               <span className="pos">{i + 1}</span>
             </td>
             <td className="l">
               <span className="clubcell">
-                <Crest short={r.short} primary={r.color} secondary={r.me ? "#c6f432" : "#ffffff"} size={26} />
-                <b>{r.club}</b>
+                <Crest short={r.short} primary={r.color} secondary={r.me ? "#ff9b45" : "#ffffff"} size={26} />
+                <b>{r.name}</b>
                 {r.ai && <AiBadge />}
               </span>
             </td>
@@ -59,7 +61,7 @@ function LeagueTable() {
               </span>
             </td>
             <td>
-              <b className="pts">{r.w * 3 + r.d}</b>
+              <b className="pts">{r.pts}</b>
             </td>
           </tr>
         ))}
@@ -68,22 +70,23 @@ function LeagueTable() {
   );
 }
 
-function Scorers() {
-  const top = [
-    { name: "Jonas Fjell", club: "Brakvik FK", goals: 14 },
-    { name: "Petter Krog", club: "Havbris SK", goals: 13 },
-    { name: "Ali Nordbø", club: "Kvitfjell IF", goals: 11 },
-    { name: "Simen Lervik", club: "Lysøy BK", goals: 10 },
-    { name: "Amir Haugli", club: "Brakvik FK", goals: 6 },
-  ];
+function Scorers({ world }: { world: World }) {
+  const top = world.clubs
+    .flatMap((c) => c.players.map((p) => ({ id: p.id, name: p.name, club: c.name, me: c.id === world.myId, goals: p.goals, assists: p.assists })))
+    .filter((p) => p.goals > 0)
+    .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
+    .slice(0, 10);
+  if (top.length === 0) return <p className="muted">Ingen mål ennå. Spill første runde.</p>;
   return (
     <ol className="scorers">
       {top.map((s, i) => (
-        <li key={s.name} className={s.club === club.name ? "is-me" : ""}>
+        <li key={s.id} className={s.me ? "is-me" : ""}>
           <span className="pos">{i + 1}</span>
           <span>
             <b>{s.name}</b>
-            <small>{s.club}</small>
+            <small>
+              {s.club} · {s.assists} målgivende
+            </small>
           </span>
           <b className="goals">{s.goals}</b>
         </li>
@@ -93,15 +96,32 @@ function Scorers() {
 }
 
 export function LigaScreen() {
+  const { world, setWorld } = useWorld();
   const [tab, setTab] = useState<"tabell" | "scorere">("tabell");
-  const next = fixtures.find((f) => !f.score);
-  const motm = players.find((p) => p.id === "p5");
+  const table = computeTable(world);
+  const fx = myFixture(world);
+  const over = world.round >= ROUNDS;
+  const live = getSession();
+  const liveLeague = live && live.kind === "liga" && !live.applied;
+  const lastRound = world.results.filter((r) => r.round === world.round - 1);
+  const name = (id: string) => clubOf(world, id).name;
+  const short = (id: string) => clubOf(world, id).short;
+  const color = (id: string) => clubOf(world, id).color;
+  const myPos = table.findIndex((r) => r.me) + 1;
+  const kickoff = fx ? `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00` : "";
+
+  const simulate = () => {
+    setWorld(finishRound(world));
+  };
+
   return (
     <main className="page liga">
       <div className="page__head">
         <div>
-          <span className="eyebrow">Sesong 1 · Runde 10 av 18 · Fast avspark 19:00</span>
-          <h1 className="display">Divisjon 5</h1>
+          <span className="eyebrow">
+            Sesong {world.season} · {over ? "Ferdig" : `Runde ${world.round + 1} av ${ROUNDS}`} · Fast avspark 19:00
+          </span>
+          <h1 className="display">Divisjon {world.division}</h1>
         </div>
         <div className="zones">
           <span className="zone zone--up">{icons.up} Opprykk: topp 2</span>
@@ -116,90 +136,124 @@ export function LigaScreen() {
           title={tab === "tabell" ? "Tabell" : "Toppscorere"}
           action={<Segmented options={["tabell", "scorere"] as const} value={tab} onChange={setTab} labels={{ tabell: "Tabell", scorere: "Toppscorere" }} />}
         >
-          {tab === "tabell" ? <LeagueTable /> : <Scorers />}
+          {tab === "tabell" ? <LeagueTable rows={table} /> : <Scorers world={world} />}
           <p className="muted small liga__foot">
-            <AiBadge /> KI-klubber fyller divisjonen når det er få managere. De kan ikke vinne pengepremier.
+            <AiBadge /> KI-klubber fyller divisjonen når det er få managere. De kan ikke vinne pengepremier. I denne testversjonen er alle motstandere KI.
           </p>
         </Panel>
 
         <div className="liga__side">
-          {next && (
+          {over ? (
             <section className="nextm rise">
-              <div className="tex-rays" />
-              <Sticker tone="white">Neste kamp · {next.day}</Sticker>
-              <div className="nextm__teams">
-                <Crest short={short(next.home)} primary={color(next.home)} secondary="#c6f432" size={52} />
-                <span className="nextm__vs">VS</span>
-                <Crest short={short(next.away)} primary={color(next.away)} secondary="#ffffff" size={52} />
-              </div>
-              <b className="nextm__names">
-                {next.home} – {next.away}
-              </b>
-              <Link href="/taktikk" className="btn btn--white btn--s">
-                Sett taktikk
-              </Link>
+              <Sticker tone="white">Sesongen er ferdig</Sticker>
+              <b className="nextm__names">{myPos}. plass</b>
+              <p className="muted small" style={{ textAlign: "center", margin: 0 }}>
+                {myPos <= 2 && world.division > 1 ? "Dere rykker opp!" : myPos >= 9 && world.division < 5 ? "Dere rykker ned." : "Dere blir i divisjonen."} Spillerne blir ett år eldre, unge blir bedre, eldre dabber av, og akademiet gir en ny spiller.
+              </p>
+              <button className="btn btn--lime btn--s" onClick={() => setWorld(startNextSeason(world).world)}>
+                Start sesong {world.season + 1}
+              </button>
             </section>
+          ) : (
+            fx && (
+              <section className="nextm rise">
+                <Sticker tone="white">
+                  Runde {world.round + 1} · {kickoff}
+                </Sticker>
+                <div className="nextm__teams">
+                  <Crest short={short(fx.home)} primary={color(fx.home)} secondary="#ffffff" size={52} />
+                  <span className="nextm__vs">mot</span>
+                  <Crest short={short(fx.away)} primary={color(fx.away)} secondary="#ffffff" size={52} />
+                </div>
+                <b className="nextm__names">
+                  {name(fx.home)} – {name(fx.away)}
+                </b>
+                <div className="nextm__btns">
+                  <Link href={liveLeague ? "/kamp" : "/kamp?modus=liga"} className="btn btn--lime btn--s">
+                    {liveLeague ? "Tilbake til kampen" : "Se kampen direkte"}
+                  </Link>
+                  {!liveLeague && (
+                    <button className="btn btn--ghost btn--s" onClick={simulate} title="Kampen spilles med lagret taktikk og forhåndsinstrukser">
+                      Spill uten å se
+                    </button>
+                  )}
+                  <Link href="/taktikk" className="btn btn--ghost btn--s">
+                    Taktikk
+                  </Link>
+                </div>
+                <p className="muted small nextm__note">Testversjon: du starter runden selv. I det ferdige spillet starter den på avspark, uansett om du er pålogget.</p>
+              </section>
+            )
           )}
 
-          <Panel eyebrow="Alle kamper kan ses direkte" title="Direkte nå" className="rise">
-            {liveMatches.map((m) => (
-              <div key={m.home} className="live">
-                <span className="live__min">
-                  <span className="live-dot" /> {m.live?.minute}
-                </span>
-                <span className="live__teams">
-                  <span>{m.home}</span>
-                  <span>{m.away}</span>
-                </span>
-                <span className="live__score">
-                  <b>{m.live?.score[0]}</b>
-                  <b>{m.live?.score[1]}</b>
-                </span>
-                <span className="live__div">{m.day}</span>
-                <button className="btn btn--ghost btn--s">Se</button>
-              </div>
-            ))}
-          </Panel>
-
-          <Panel eyebrow="Terminliste" title="Våre kamper" className="rise">
-            {fixtures.map((f) => {
-              const home = f.home === club.name;
-              const res = f.score ? (home ? f.score[0] - f.score[1] : f.score[1] - f.score[0]) : null;
-              return (
-                <div key={f.round} className={`fx${f.score ? "" : " is-upcoming"}`}>
-                  <span className="fx__round">R{f.round}</span>
-                  <span className="fx__day">{f.day}</span>
-                  <span className="fx__opp">
-                    {home ? "mot" : "borte mot"} <b>{home ? f.away : f.home}</b>
+          {lastRound.length > 0 && (
+            <Panel eyebrow="Alle kamper kan ses i opptak" title={`Runde ${world.round}`} className="rise">
+              {lastRound.map((m) => (
+                <div key={m.id} className="live">
+                  <span className="live__min">Slutt</span>
+                  <span className="live__teams">
+                    <span>{name(m.home)}</span>
+                    <span>{name(m.away)}</span>
                   </span>
-                  {f.score ? (
-                    <span className={`fx__res ${res! > 0 ? "w" : res! < 0 ? "l" : "d"}`}>
-                      {f.score[0]}–{f.score[1]}
-                    </span>
+                  <span className="live__score">
+                    <b>{m.score[0]}</b>
+                    <b>{m.score[1]}</b>
+                  </span>
+                  <span className="live__div" />
+                  {m.replay ? (
+                    <Link href={`/kamp?vis=${m.id}`} className="btn btn--ghost btn--s">
+                      Se
+                    </Link>
                   ) : (
-                    <span className="fx__res u">{icons.clock}</span>
+                    <span />
                   )}
                 </div>
-              );
-            })}
-            <p className="muted small">
-              Sammendrag på 30 til 45 sekunder ligger klart etter hver kamp. Kampens spiller sist: {motm?.name}.
-            </p>
+              ))}
+            </Panel>
+          )}
+
+          <Panel eyebrow="Terminliste" title="Våre kamper" className="rise">
+            <div className="fxlist">
+              {world.schedule.map((round, i) => {
+                const m = round.find(([h, a]) => h === world.myId || a === world.myId);
+                if (!m) return null;
+                const [h, a] = m;
+                const home = h === world.myId;
+                const rec = world.results.find((r) => r.round === i && r.home === h && r.away === a);
+                const res = rec ? (home ? rec.score[0] - rec.score[1] : rec.score[1] - rec.score[0]) : null;
+                return (
+                  <div key={i} className={`fx${rec ? "" : " is-upcoming"}${i === world.round ? " is-next" : ""}`}>
+                    <span className="fx__round">R{i + 1}</span>
+                    <span className="fx__day">{dayLabel(roundDate(world.seasonStart, i))}</span>
+                    <span className="fx__opp">
+                      {home ? "mot" : "borte mot"} <b>{name(home ? a : h)}</b>
+                    </span>
+                    {rec ? (
+                      rec.replay ? (
+                        <Link href={`/kamp?vis=${rec.id}`} className={`fx__res ${res! > 0 ? "w" : res! < 0 ? "l" : "d"}`}>
+                          {rec.score[0]}–{rec.score[1]}
+                        </Link>
+                      ) : (
+                        <span className={`fx__res ${res! > 0 ? "w" : res! < 0 ? "l" : "d"}`}>
+                          {rec.score[0]}–{rec.score[1]}
+                        </span>
+                      )
+                    ) : (
+                      <span className="fx__res u">{icons.clock}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </Panel>
 
           <section className="cupbox rise">
-            <div className="tex-rays tex-rays--cup" />
             <Trophy size={70} />
             <div>
-              <Sticker tone="white" tilt={-2}>
-                {cup.kind}
-              </Sticker>
+              <Sticker tone="white">{cup.kind}</Sticker>
               <h3 className="display display--l">{cup.name}</h3>
-              <p className="small">
-                Lørdag 13:00 · {cup.signedUp}/{cup.teams} påmeldt · Gratis å delta
-              </p>
+              <p className="small">Lørdag 13:00 · Kommer: cup og turneringer er neste steg</p>
             </div>
-            <button className="btn btn--white btn--s">Meld på</button>
           </section>
         </div>
       </div>
