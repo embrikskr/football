@@ -83,6 +83,10 @@ export interface Club {
   players: SquadPlayer[];
   tactics: Tactics;
   rules: TacticRule[];
+  /** Money of a human club. For the club in `World.myId`, `World.cash` mirrors it. */
+  cash?: number;
+  /** Signed-in owner of a human club (server only). */
+  owner?: string;
 }
 
 export interface Scorer {
@@ -103,6 +107,8 @@ export interface MatchRecord {
   motm?: { id: string; name: string; club: string };
   /** Full event list and lineups, kept for recent matches so they can be watched again. */
   replay?: StoredReplay;
+  /** Online league: the replay is kept on the server and fetched when needed. */
+  stored?: boolean;
 }
 
 export interface StoredReplay {
@@ -160,4 +166,17 @@ export interface World {
 }
 
 export const ROUNDS = 18;
+
+/** Money of a club: human clubs keep it on the club, the local game also mirrors it in World.cash. */
+export function clubCash(w: World, id: string): number {
+  const c = w.clubs.find((x) => x.id === id);
+  return c?.cash ?? (id === w.myId ? w.cash : 0);
+}
+
+export function addCash(w: World, id: string, amount: number): void {
+  const c = w.clubs.find((x) => x.id === id);
+  if (!c) return;
+  c.cash = clubCash(w, id) + amount;
+  if (id === w.myId) w.cash = c.cash;
+}
 export const SQUAD_MAX = 10;

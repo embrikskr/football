@@ -67,17 +67,17 @@ export function randomTactics(rng: Rng): Tactics {
 }
 
 /** Nine AI clubs for a division. Every one is marked as KI. */
-export function makeAiClubs(seed: string, division: number, season: number, keep: Club[] = []): Club[] {
+export function makeAiClubs(seed: string, division: number, season: number, keep: Club[] = [], count = 9): Club[] {
   const rng = createRng(`${seed}/s${season}/clubs`);
   const level = DIVISION_LEVEL[division] ?? 60;
   const used = new Set(keep.map((c) => c.name));
   const pool = CLUBS.filter((c) => !used.has(c.name));
   const out: Club[] = [...keep];
   let i = 0;
-  while (out.length < 9) {
+  while (out.length < count) {
     const meta = pool[i++ % pool.length]!;
     const id = `${meta.short.toLowerCase()}${season > 1 ? `-s${season}` : ""}`;
-    const clubLevel = level - 5 + (out.length * 10) / 8 + (rng.next() * 2 - 1);
+    const clubLevel = level - 5 + (out.length * 10) / Math.max(1, count - 1) + (rng.next() * 2 - 1);
     out.push({
       id,
       name: meta.name,

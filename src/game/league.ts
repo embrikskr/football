@@ -8,7 +8,7 @@ import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
 import { resolveAuctions } from "./market";
 import { roundRobin } from "./schedule";
-import { ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
+import { addCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
   id: string;
@@ -185,11 +185,11 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     c.players = c.players.map((p) => ({ ...p, form: Math.min(100, Math.round(p.form + (playedIds.has(p.id) ? RECOVERY.played : RECOVERY.rested))) }));
   }
 
-  // Money: one round's share of income and wages.
-  const me = myClub(next);
+  // Money: one round's share of income and wages, for every human club.
   const income = Math.round(incomeFor(next.division) / ROUNDS);
-  const wages = Math.round(wageBill(me.players.map((p) => p.skill)) / ROUNDS);
-  next.cash += income - wages;
+  for (const c of next.clubs.filter((x) => !x.ai)) {
+    addCash(next, c.id, income - Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
+  }
 
   const mine = records.find((r) => r.home === next.myId || r.away === next.myId);
   const news: News[] = [];
@@ -198,7 +198,8 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     const a = club(next, mine.away).name;
     news.push({ id: `n-${mine.id}`, kind: "kamp", title: `${h} ${mine.score[0]}–${mine.score[1]} ${a}`, detail: mine.motm ? `Kampens spiller: ${mine.motm.name}` : "" });
   }
-  const tired = me.players.filter((p) => p.form < 60);
+  const me = next.clubs.find((c) => c.id === next.myId);
+  const tired = me ? me.players.filter((p) => p.form < 60) : [];
   if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
 
   next.round = round + 1;
@@ -228,8 +229,32 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   if (relegated) next.division++;
   next.season++;
 
-  const rng = createRng(`${next.seed}/s${next.season}/ageing`);
   const me = myClub(next);
+  const { retired, academy } = ageClub(me, next.seed, next.season, next.division);
+
+  next.clubs = [me, ...makeAiClubs(next.seed, next.division, next.season)];
+  next.schedule = roundRobin(next.clubs.map((c) => c.id), `${next.seed}/s${next.season}`);
+  next.results = [];
+  next.round = 0;
+  const start = new Date(`${next.seasonStart}T12:00:00`);
+  start.setDate(start.getDate() + 28);
+  next.seasonStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+  next.auctions = next.auctions.filter((a) => a.sellerId === "free").map((a) => ({ ...a, endsAfterRound: 0, leader: undefined, bid: a.minPrice, bids: 0 }));
+  const title = promoted ? `Opprykk til divisjon ${next.division}!` : relegated ? `Nedrykk til divisjon ${next.division}` : `Sesong ${next.season} starter`;
+  next.news = [
+    { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
+    ...next.news,
+  ].slice(0, 12);
+  return { world: next, summary: { position, promoted, relegated, retired, ...(academy ? { academy } : {}) } };
+}
+
+/**
+ * One season passes for a club: everyone is a year older, young players
+ * improve and old ones decline, some retire, and the academy adds a player
+ * if there is room. Mutates the club.
+ */
+export function ageClub(me: Club, seed: string, season: number, division: number): { retired: string[]; academy?: string } {
+  const rng = createRng(`${seed}/s${season}/${me.id}/ageing`);
   const retired: string[] = [];
   me.players = me.players.flatMap((p) => {
     const age = p.age + 1;
@@ -248,25 +273,11 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   });
   let academy: string | undefined;
   if (me.players.length < SQUAD_MAX) {
-    const level = (DIVISION_LEVEL[next.division] ?? 60) - 8;
-    const kid = makePlayers(`ak-s${next.season}`, level, next.seed)[rng.int(1, 7)]!;
-    me.players.push({ ...kid, age: 16 + rng.int(0, 1), role: "reserve", trait: "Akademispiller", shirt: 20 + next.season });
+    const level = (DIVISION_LEVEL[division] ?? 60) - 8;
+    const kid = makePlayers(`ak-${me.id}-s${season}`, level, seed)[rng.int(1, 7)]!;
+    me.players.push({ ...kid, age: 16 + rng.int(0, 1), role: "reserve", trait: "Akademispiller", shirt: 20 + season });
     academy = kid.name;
   }
   me.players = normaliseRoles(me.players);
-
-  next.clubs = [me, ...makeAiClubs(next.seed, next.division, next.season)];
-  next.schedule = roundRobin(next.clubs.map((c) => c.id), `${next.seed}/s${next.season}`);
-  next.results = [];
-  next.round = 0;
-  const start = new Date(`${next.seasonStart}T12:00:00`);
-  start.setDate(start.getDate() + 28);
-  next.seasonStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-  next.auctions = next.auctions.filter((a) => a.sellerId === "free").map((a) => ({ ...a, endsAfterRound: 0, leader: undefined, bid: a.minPrice, bids: 0 }));
-  const title = promoted ? `Opprykk til divisjon ${next.division}!` : relegated ? `Nedrykk til divisjon ${next.division}` : `Sesong ${next.season} starter`;
-  next.news = [
-    { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
-    ...next.news,
-  ].slice(0, 12);
-  return { world: next, summary: { position, promoted, relegated, retired, ...(academy ? { academy } : {}) } };
+  return { retired, ...(academy ? { academy } : {}) };
 }

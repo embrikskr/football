@@ -1,6 +1,6 @@
 import { createRng } from "@/engine/rng";
 import { AUCTION_FEE, incomeFor, MIN_PRICE_SHARE, SIGNING_BONUS, valueFor, wageBill, wageFor } from "./economy";
-import { ROUNDS, SQUAD_MAX, type Auction, type News, type World } from "./types";
+import { addCash, clubCash, ROUNDS, SQUAD_MAX, type Auction, type News, type World } from "./types";
 
 /** Smallest raise over the current bid. */
 export const minRaise = (bid: number) => Math.max(500, Math.round((bid * 0.05) / 500) * 500);
@@ -39,7 +39,7 @@ export function checkBid(w: World, auctionId: string, amount: number): BidCheck 
   const leading = w.auctions.filter((x) => x.leader === w.myId).length;
   const leaving = w.auctions.filter((x) => x.sellerId === w.myId).length;
   if (me.players.length + leading - leaving >= SQUAD_MAX) return { ok: false, reason: "Stallen er full (10). Legg ut en spiller for salg først.", min };
-  if (Math.round(amount * (1 + SIGNING_BONUS)) + committed(w, a.id) > w.cash) return { ok: false, reason: "Ikke nok penger. Husk 5 % signeringsbonus.", min };
+  if (Math.round(amount * (1 + SIGNING_BONUS)) + committed(w, a.id) > clubCash(w, w.myId)) return { ok: false, reason: "Ikke nok penger. Husk 5 % signeringsbonus.", min };
   const wages = wageBill([...me.players.map((p) => p.skill), a.player.skill]);
   if (wages > incomeFor(w.division)) return { ok: false, reason: `Lønna til ${a.player.name} (${wageFor(a.player.skill).toLocaleString("nb-NO")}) gjør at lønn passerer inntekt.`, min };
   return { ok: true, min };
@@ -100,40 +100,58 @@ export function listPlayer(w: World, playerId: string): World {
   return next;
 }
 
-/** Closes every auction whose time is up after `round` was played. Mutates `w`, returns news. */
+/** Closes every auction whose time is up after `round` was played. Mutates `w`, returns news for the manager in `w.myId`. */
 export function resolveAuctions(w: World, round: number): News[] {
   const news: News[] = [];
-  const me = w.clubs.find((c) => c.id === w.myId)!;
   const open: Auction[] = [];
+  const human = (id?: string) => !!id && w.clubs.some((c) => c.id === id && !c.ai);
   for (const a of w.auctions) {
     if (a.endsAfterRound > round) {
       open.push(a);
       continue;
     }
-    if (a.sellerId === w.myId) {
+    const seller = w.clubs.find((c) => c.id === a.sellerId);
+    if (seller && !seller.ai) {
+      // A human club sells: the best bid wins, a human bid first, otherwise the computer's limit.
       const limit = aiLimit(w, a);
-      if (limit >= a.minPrice) {
-        const price = Math.max(a.minPrice, Math.round((limit * 0.9) / 500) * 500);
-        w.cash += Math.round(price * (1 - AUCTION_FEE));
-        me.players = me.players.filter((p) => p.id !== a.player.id);
-        const buyer = w.clubs.find((c) => c.id === aiBidder(w, a))?.name ?? "En KI-klubb";
-        news.push({ id: `n-${a.id}`, kind: "marked", title: `${a.player.name} solgt for ${price.toLocaleString("nb-NO")}`, detail: `${buyer} kjøpte. 10 % auksjonsgebyr er trukket.` });
-      } else {
+      const buyerHuman = human(a.leader) && a.bids > 0 ? w.clubs.find((c) => c.id === a.leader) : undefined;
+      const price = buyerHuman ? a.bid : limit >= a.minPrice ? Math.max(a.minPrice, Math.round((limit * 0.9) / 500) * 500) : 0;
+      if (price > 0) {
+        addCash(w, seller.id, Math.round(price * (1 - AUCTION_FEE)));
+        seller.players = seller.players.filter((p) => p.id !== a.player.id);
+        if (buyerHuman) joinClub(w, buyerHuman.id, a, round);
+        const buyer = buyerHuman?.name ?? w.clubs.find((c) => c.id === aiBidder(w, a))?.name ?? "En KI-klubb";
+        if (seller.id === w.myId) news.push({ id: `n-${a.id}`, kind: "marked", title: `${a.player.name} solgt for ${price.toLocaleString("nb-NO")}`, detail: `${buyer} kjøpte. 10 % auksjonsgebyr er trukket.` });
+        if (buyerHuman?.id === w.myId) news.push(wonNews(a, round));
+      } else if (seller.id === w.myId) {
         news.push({ id: `n-${a.id}`, kind: "marked", title: `Ingen bud på ${a.player.name}`, detail: "Spilleren blir i klubben." });
       }
       continue;
     }
-    if (a.leader === w.myId) {
-      w.cash -= Math.round(a.bid * (1 + SIGNING_BONUS));
-      const late = round >= ROUNDS - 4;
-      const shirt = Math.max(0, ...me.players.map((p) => p.shirt)) + 1;
-      me.players.push({ ...a.player, role: "reserve", shirt, form: 100, grades: [], goals: 0, assists: 0, games: 0, ...(late ? { eligibleFromRound: ROUNDS } : {}) });
-      news.push({ id: `n-${a.id}`, kind: "marked", title: `${a.player.name} er din!`, detail: `Kjøpt for ${a.bid.toLocaleString("nb-NO")} pluss 5 % signeringsbonus.${late ? " Kjøpt sent, kan først spille liga neste sesong." : ""}` });
-    } else if (a.bids > 0 && a.leader) {
+    if (human(a.leader) && a.bids > 0) {
+      joinClub(w, a.leader!, a, round);
+      if (a.leader === w.myId) news.push(wonNews(a, round));
+    } else if (a.bids > 0 && a.leader && w.auctions.length) {
       const winner = w.clubs.find((c) => c.id === a.leader)?.name ?? "En KI-klubb";
       news.push({ id: `n-${a.id}`, kind: "marked", title: `${a.player.name} gikk til ${winner}`, detail: `Vinnerbud ${a.bid.toLocaleString("nb-NO")}.` });
     }
   }
   w.auctions = open;
-  return news.filter((n) => n.title).slice(0, 4);
+  return news.slice(0, 4);
+}
+
+function late(round: number) {
+  return round >= ROUNDS - 4;
+}
+
+function wonNews(a: Auction, round: number): News {
+  return { id: `n-${a.id}`, kind: "marked", title: `${a.player.name} er din!`, detail: `Kjøpt for ${a.bid.toLocaleString("nb-NO")} pluss 5 % signeringsbonus.${late(round) ? " Kjøpt sent, kan først spille liga neste sesong." : ""}` };
+}
+
+function joinClub(w: World, clubId: string, a: Auction, round: number) {
+  const c = w.clubs.find((x) => x.id === clubId);
+  if (!c) return;
+  addCash(w, clubId, -Math.round(a.bid * (1 + SIGNING_BONUS)));
+  const shirt = Math.max(0, ...c.players.map((p) => p.shirt)) + 1;
+  c.players.push({ ...a.player, role: "reserve", shirt, form: 100, grades: [], goals: 0, assists: 0, games: 0, ...(late(round) ? { eligibleFromRound: ROUNDS } : {}) });
 }
