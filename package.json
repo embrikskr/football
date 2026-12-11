@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "assets:players": "node scripts/build-player-assets.mjs",
+    "assets:body": "node scripts/rig-meshy-body.mjs",
     "balance": "tsx scripts/balance.ts"
   },
   "repository": {

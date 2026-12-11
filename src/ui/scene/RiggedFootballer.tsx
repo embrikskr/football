@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { Box3, MeshStandardMaterial, type AnimationClip, type Group, type Object3D, type SkinnedMesh } from "three";
+import { Box3, type AnimationClip, type Group, type Object3D, type SkinnedMesh } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import model from "@/content/players/model.json";
 import type { FootballerProps } from "./Footballer";
@@ -11,7 +11,7 @@ import { kitGeometry, kitMaterial } from "./kitBody";
 
 /**
  * A rigged, animated footballer loaded from a glTF model (see src/content/players/model.json).
- * The kit is drawn on the base body by kitBody.ts; hair meshes ride on the head bone.
+ * The body is one untextured mesh; kitBody.ts paints kit, skin, hair and face on it.
  */
 
 const CLIP_FOR_POSE: Record<FootballerProps["pose"], keyof typeof model.clips> = {
@@ -26,7 +26,6 @@ export function RiggedFootballer(props: FootballerProps) {
   const { kit, keeper = false, skin, hair, hairStyle, pose, shirtNumber, phase, highlighted, position, rotationY, scale = 1, onHover, onClick } = props;
   const body = useGLTF(model.body);
   const anims = useGLTF(model.animations);
-  const hairGltf = useGLTF(model.hair);
   const root = useRef<Group>(null);
   const c = keeper ? kit.keeper : kit.outfield;
 
@@ -35,55 +34,37 @@ export function RiggedFootballer(props: FootballerProps) {
     obj.updateMatrixWorld(true);
     const box = new Box3().setFromObject(obj);
     const height = box.max.y - box.min.y || 1;
-    const kitMat = kitMaterial({ ...c, skin }, keeper, shirtNumber);
-    const hairRe = new RegExp(model.hairMeshPattern, "i");
+    const kitMat = kitMaterial({ ...c, skin, hair }, keeper, shirtNumber, hairStyle === "bald");
     obj.traverse((o) => {
       const m = o as SkinnedMesh;
-      if (!m.isMesh) return;
+      if (!m.isSkinnedMesh) return;
       m.castShadow = true;
       m.receiveShadow = true;
-      const matName = (Array.isArray(m.material) ? m.material[0] : m.material)?.name ?? "";
-      if (hairRe.test(m.name) || hairRe.test(matName)) {
-        m.material = new MeshStandardMaterial({ color: hair, roughness: 0.8 });
-        return;
-      }
-      if (/eye/i.test(m.name) || /eye/i.test(matName)) return;
-      if (m.isSkinnedMesh) {
-        m.geometry = kitGeometry(m);
-        m.material = kitMat;
-      }
-    });
-    // Hair meshes are modelled in bind-pose model space; parent them to the head bone.
-    let headBone: Object3D | undefined;
-    obj.traverse((o) => {
-      if (!headBone && (o as { isBone?: boolean }).isBone && /^head$/i.test(o.name)) headBone = o;
-    });
-    const hairMat = new MeshStandardMaterial({ color: hair, roughness: 0.85 });
-    for (const name of model.hairStyles[hairStyle] ?? []) {
-      const src = hairGltf.scene.getObjectByName(name);
-      if (!src || !headBone) continue;
-      const piece = src.clone(true);
-      piece.traverse((o) => {
-        const m = o as SkinnedMesh;
-        if (m.isMesh) {
-          m.material = hairMat;
-          m.castShadow = true;
-        }
-      });
-      obj.add(piece);
-      obj.updateMatrixWorld(true);
-      headBone.attach(piece);
-    }
-    // Stylised proportions (bigger head, hands and feet). Set after the hair is attached so it scales too.
-    const proportions: Record<string, number> = model.proportions;
-    obj.traverse((o) => {
-      const k = proportions[o.name];
-      if (k && (o as { isBone?: boolean }).isBone) o.scale.setScalar(k);
+      m.geometry = kitGeometry(m);
+      m.material = kitMat;
     });
     return { object: obj, fit: model.height / height };
-  }, [body.scene, hairGltf.scene, skin, hair, hairStyle, keeper, c, shirtNumber]);
+  }, [body.scene, skin, hair, hairStyle, keeper, c, shirtNumber]);
 
-  const clips = anims.animations as AnimationClip[];
+  // The body keeps the animation skeleton's joint rotations but has its own bone lengths, so
+  // joint translations from the clips are dropped except for the hips, which are rescaled.
+  const clips = useMemo(() => {
+    const keep = new Set(model.positionTracks);
+    return (anims.animations as AnimationClip[]).map((clip) => {
+      const c2 = clip.clone();
+      c2.tracks = c2.tracks.filter((t) => {
+        const [bone, prop] = t.name.split(".");
+        return prop !== "position" || keep.has(bone ?? "");
+      });
+      for (const t of c2.tracks) {
+        if (!t.name.endsWith(".position")) continue;
+        const v = Float32Array.from(t.values);
+        for (let i = 0; i < v.length; i++) v[i]! *= model.positionScale;
+        t.values = v;
+      }
+      return c2;
+    });
+  }, [anims.animations]);
   const { actions } = useAnimations(clips, root);
 
   useEffect(() => {
@@ -135,4 +116,3 @@ export function RiggedFootballer(props: FootballerProps) {
 
 useGLTF.preload(model.body);
 useGLTF.preload(model.animations);
-useGLTF.preload(model.hair);
