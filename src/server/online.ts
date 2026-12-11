@@ -170,10 +170,14 @@ export function addHuman(doc: World, club: { id: string; name: string; short: st
   return human;
 }
 
-/** The league as one manager sees it: their club is "my club", their money is the cash. */
+/**
+ * The league as one manager sees it: their club is "my club", their money is
+ * the cash. The seed is hidden, since it would let anyone predict matches.
+ */
 export function viewFor(l: LeagueRow, clubId: string): World {
   const c = l.doc.clubs.find((x) => x.id === clubId);
   const w = structuredClone(l.doc);
+  w.seed = "";
   w.myId = clubId;
   w.cash = c?.cash ?? 0;
   for (const x of w.clubs) delete x.owner;

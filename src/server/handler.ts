@@ -1,30 +1,26 @@
 /**
- * Supabase edge function "game". Built into supabase/functions/game/index.ts
- * with `npm run build:edge`. Loads rows, runs the pure league functions in
- * ./online.ts and saves the result. Every result, bid and order is decided
- * here, never in the browser.
+ * Request handling for the "game" edge function. Loads rows, runs the pure
+ * league functions in ./online.ts and saves the result. Every result, bid and
+ * order is decided here, never in the browser. `db` is a supabase-js client
+ * with the service role (or a fake in tests).
  */
-// @ts-expect-error Deno resolves npm: specifiers at deploy time.
-import { createClient } from "npm:@supabase/supabase-js@2";
 import { MATCH_LENGTH_MS } from "@/engine/types";
 import { applyAction, type Action } from "@/game/actions";
 import { POS_TO_ENGINE } from "@/game/players";
 import type { World } from "@/game/types";
 import { addHuman, advance, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
 
-declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void };
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = any;
+export type Db = any;
 
-const cors = {
+export const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-class Fail extends Error {
+export class Fail extends Error {
   constructor(msg: string, readonly status = 400) {
     super(msg);
   }
@@ -125,8 +121,7 @@ async function rollSeason(db: Db, l: LeagueRow & { version: number }, now: numbe
   await db.from("leagues").update({ finished: true }).eq("id", l.id);
 }
 
-async function userOf(db: Db, req: Request) {
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+async function userOf(db: Db, token: string) {
   if (!token) throw new Fail("Du må logge inn.", 401);
   const { data, error } = await db.auth.getUser(token);
   if (error || !data?.user) throw new Fail("Du må logge inn.", 401);
@@ -144,8 +139,7 @@ function meta(l: LeagueRow, now: number) {
 
 // ---------------------------------------------------------------------------
 
-async function handle(db: Db, req: Request, body: Record<string, unknown>): Promise<unknown> {
-  const now = Date.now();
+export async function handle(db: Db, token: string, body: Record<string, unknown>, now: number): Promise<unknown> {
   const action = body.action as string;
 
   if (action === "tick") {
@@ -154,7 +148,7 @@ async function handle(db: Db, req: Request, body: Record<string, unknown>): Prom
     return { ok: true, leagues: (data ?? []).length };
   }
 
-  const user = await userOf(db, req);
+  const user = await userOf(db, token);
   const m = await membershipOf(db, user.id);
 
   if (action === "me") {
@@ -254,16 +248,3 @@ async function handle(db: Db, req: Request, body: Record<string, unknown>): Prom
   throw new Fail("Ukjent handling.");
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  try {
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    return json(await handle(db, req, body));
-  } catch (e) {
-    if (e instanceof Fail) return json({ error: e.message }, e.status);
-    console.error(e);
-    return json({ error: "Noe gikk galt på serveren." }, 500);
-  }
-});
