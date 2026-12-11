@@ -1,0 +1,4 @@
+Player body, hairstyles and animations by Quaternius (https://quaternius.com).
+Universal Base Characters [Standard] and Universal Animation Library [Standard].
+License: CC0 1.0 Universal (public domain), free for commercial use.
+Rebuilt for the web with scripts/build-player-assets.mjs (textures shrunk to WebP, unused clips removed).
