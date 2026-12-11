@@ -621,3 +621,65 @@
     gap: 40px;
   }
 }
+
+/* Match view: top-down or 3D from the stand */
+.matchview {
+  position: relative;
+}
+.matchview__toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  background: rgba(13, 15, 19, 0.72);
+  backdrop-filter: blur(6px);
+}
+.matchview__toggle button {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.pitch3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 560;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0d0f13;
+}
+.pitch3d canvas {
+  display: block;
+}
+.pitch3d__msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pitch3d__name {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(13, 15, 19, 0.78);
+  border: 1px solid var(--line-2);
+  font-size: 13px;
+  white-space: pre;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.pitch3d__flash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 64px var(--display);
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+  transition: opacity 0.2s;
+  pointer-events: none;
+}

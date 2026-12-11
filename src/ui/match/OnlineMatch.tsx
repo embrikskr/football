@@ -11,7 +11,8 @@ import { kickoffLabel, untilLabel } from "@/ui/online/time";
 import { useWorld } from "@/ui/state/world";
 import { Crest } from "@/ui/kit/art";
 import { Choice, Feed, feedFrom, phase, PRESS_SHORT, ResultView, Scoreboard, STYLE_SHORT, TEMPO_SHORT } from "./MatchScreen";
-import { Pitch, type PitchSource } from "./Pitch";
+import { type PitchSource } from "./Pitch";
+import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
 import { colours, people as peopleOf } from "./setup";
 import "./match.css";
@@ -176,7 +177,7 @@ function Live({ world, answer, send, err }: { world: World; answer: Answer; send
         <div className="live__grid">
           <div className="live__main">
             <div className="live__pitch">
-              <Pitch source={src} ids={shape.onPitch} mySide={mySide} />
+              <MatchView source={src} ids={shape.onPitch} mySide={mySide} />
             </div>
             <div className="panel live__feed">
               <span className="eyebrow">Hendelser</span>

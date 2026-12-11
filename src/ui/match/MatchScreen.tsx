@@ -11,7 +11,8 @@ import { PRESS_LABEL, STYLE_LABEL, TEMPO_LABEL } from "@/game/players";
 import { ROUNDS, type World } from "@/game/types";
 import { matchGrades, manOfTheMatch } from "@/game/grades";
 import { useWorld } from "@/ui/state/world";
-import { Pitch, type PitchSource } from "./Pitch";
+import { type PitchSource } from "./Pitch";
+import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
 import { displayTime, finishNow, getSession, isOver, onSessionChange, order, setPaused, setSpeed, startSession, sync, type LiveSession } from "./session";
 import { leagueSession, TRAINING, trainingSession } from "./setup";
@@ -352,7 +353,7 @@ function PitchWithIds({ src, timeline, t, all, mySide }: { src: React.RefObject<
   const on = timeline.shapeAt(t).onPitch;
   const ids = { home: on.home, away: on.away };
   void all;
-  return <Pitch source={src} ids={ids} mySide={mySide} />;
+  return <MatchView source={src} ids={ids} mySide={mySide} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -554,7 +555,7 @@ function LiveView({ s, world, onAgain }: { s: LiveSession; world: World; onAgain
       <div className="live__grid">
         <div className="live__main">
           <div className="live__pitch">
-            <Pitch source={src} ids={shape.onPitch} mySide={s.mySide} />
+            <MatchView source={src} ids={shape.onPitch} mySide={s.mySide} />
             {held && <div className="caption caption--center">Pause · andre omgang starter straks</div>}
           </div>
           <div className="panel live__feed">
