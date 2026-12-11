@@ -422,15 +422,15 @@ function MatchPlayer({ id, side, keeper, shirt, colors, store, clips }: { id: st
     const idle = act("idle");
     const jog = act("jog");
     const run = act("run");
-    const party = act("celebrate");
+
     const h = hash(id);
-    for (const a of [idle, jog, run, party]) if (a) a.time = ((h >>> 4) % 1000) / 1000 * a.getClip().duration;
-    return { obj, fit: model.height / height, mixer, idle, jog, run, party, thigh: bones.thigh_r, calf: bones.calf_r, spine: bones.spine_02 };
+    for (const a of [idle, jog, run]) if (a) a.time = ((h >>> 4) % 1000) / 1000 * a.getClip().duration;
+    return { obj, fit: model.height / height, mixer, idle, jog, run, thigh: bones.thigh_r, calf: bones.calf_r, spine: bones.spine_02 };
   }, [body.scene, clips, colors, keeper, shirt, id]);
 
   useEffect(() => () => void rig.mixer.stopAllAction(), [rig]);
 
-  const state = useRef({ x: 0, z: 0, yaw: side === "home" ? Math.PI / 2 : -Math.PI / 2, speed: 0, w: { idle: 1, jog: 0, run: 0, party: 0 }, init: false });
+  const state = useRef({ x: 0, z: 0, yaw: side === "home" ? Math.PI / 2 : -Math.PI / 2, speed: 0, w: { idle: 1, jog: 0, run: 0 }, init: false });
 
   useFrame(() => {
     const g = root.current;
@@ -465,20 +465,14 @@ function MatchPlayer({ id, side, keeper, shirt, colors, store, clips }: { id: st
     g.rotation.y = s.yaw;
     store.shown.set(id, { x: nx, z: nz });
 
-    // Blend idle, jog and run by speed; the scoring team celebrates.
-    const celebrate = f.goal === side;
-    const target = celebrate
-      ? { idle: 0, jog: 0, run: 0, party: 1 }
-      : s.speed < 0.9
-        ? { idle: 1, jog: 0, run: 0, party: 0 }
-        : s.speed < 4.2
-          ? { idle: 0, jog: 1, run: 0, party: 0 }
-          : { idle: 0, jog: 0, run: 1, party: 0 };
+    // Blend idle, jog and run by speed.
+    const target = s.speed < 0.9 ? { idle: 1, jog: 0, run: 0 } : s.speed < 4.2 ? { idle: 0, jog: 1, run: 0 } : { idle: 0, jog: 0, run: 1 };
     const wk = Math.min(1, store.dtWall / 200);
-    for (const key of ["idle", "jog", "run", "party"] as const) {
+    for (const key of ["idle", "jog", "run"] as const) {
       s.w[key] += (target[key] - s.w[key]) * wk;
       rig[key]?.setEffectiveWeight(s.w[key]);
     }
+    rig.idle?.setEffectiveTimeScale(model.idleSpeed);
     rig.jog?.setEffectiveTimeScale(Math.max(0.75, Math.min(1.35, s.speed / 2.8)));
     rig.run?.setEffectiveTimeScale(Math.max(0.8, Math.min(1.3, s.speed / 5.5)));
     // Animations follow game time, but no faster than twice real time.
