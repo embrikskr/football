@@ -4,9 +4,10 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Html } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Vector3 } from "three";
-import { Footballer } from "./Footballer";
+import { Footballer, type FootballerProps } from "./Footballer";
+import { RiggedFootballer } from "./RiggedFootballer";
 import { Sky, Snow } from "./Sky";
 import { Stadium } from "./Stadium";
 import { kits, stadiums } from "@/ui/mock/content";
@@ -39,6 +40,28 @@ const PHOTO: { x: number; z: number; rot: number }[] = [
   { x: -1.7, z: -0.35, rot: 0.24 },
   { x: 1.7, z: -0.35, rot: -0.24 },
 ];
+
+/** Falls back to the primitive footballer if the rigged model fails to load. */
+class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function Player(props: FootballerProps) {
+  const fallback = <Footballer {...props} />;
+  return (
+    <ModelBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <RiggedFootballer {...props} />
+      </Suspense>
+    </ModelBoundary>
+  );
+}
 
 /** Mounts its children one tick after the canvas, so DOM overlays attach reliably. */
 function Deferred({ children }: { children: ReactNode }) {
@@ -134,7 +157,7 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
         const showTag = mode === "hub" || mode === "taktikk";
         return (
           <group key={p.id}>
-            <Footballer
+            <Player
               kit={k}
               keeper={p.pos === "K"}
               captain={p.captain}
