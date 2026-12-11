@@ -43,7 +43,23 @@ const L = {
 const WRIST_L = [0.575, 1.0, -0.045];
 const HAND_TIP_L = [0.665, 0.9, -0.04];
 const ANKLE_Y = 0.1;
+const HEAD_SCALE = 0.8;
+const HAND_SCALE = 0.8;
+const NOSE = { halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.104, keep: 0.008 };
 const HEAD_TOP = 1.9;
+
+// Longer legs: everything below the hips is stretched, everything above moves up with it.
+// Landmarks above are measured on the original mesh and go through the same mapping.
+const LEG_STRETCH = 1.12;
+const HIP_Y = 0.78;
+const ly = (y) => (y < HIP_Y ? y * LEG_STRETCH : y + HIP_Y * (LEG_STRETCH - 1));
+const original = Float32Array.from(pos);
+for (let i = 0; i < n; i++) pos[i * 3 + 1] = ly(pos[i * 3 + 1]);
+for (const p of [...Object.values(L), WRIST_L, HAND_TIP_L]) p[1] = ly(p[1]);
+const ankleY = ly(ANKLE_Y);
+const headTop = ly(HEAD_TOP);
+NOSE.low = ly(NOSE.low);
+NOSE.high = ly(NOSE.high);
 
 // ---- Skeleton (taken from the animation library, so rest pose and clips always agree) -------
 const doc = await io.read("public/models/players/animations.glb");
@@ -92,7 +108,7 @@ for (const side of ["l", "r"]) {
   placeAt(`thigh_${side}`, m(L.thigh_l));
   const armScale = new THREE.Vector3(...WRIST_L).distanceTo(new THREE.Vector3(...L.upperarm_l)) / ubcArm;
   for (const d of descendants(`upperarm_${side}`)) scaleChain(d, armScale);
-  const legScale = (L.thigh_l[1] - ANKLE_Y) / ubcLeg;
+  const legScale = (L.thigh_l[1] - ankleY) / ubcLeg;
   for (const d of descendants(`thigh_${side}`)) scaleChain(d, legScale);
   // Rotate the upper arm so the T-pose arm points at the mesh's wrist (A-pose bind).
   top.updateMatrixWorld(true);
@@ -117,7 +133,7 @@ addSeg("spine_01", W("spine_01"), W("spine_02"));
 addSeg("spine_02", W("spine_02"), W("spine_03"));
 addSeg("spine_03", W("spine_03"), W("neck_01").add(new THREE.Vector3(0, -0.06, 0)));
 addSeg("neck_01", W("neck_01"), W("Head"));
-addSeg("Head", W("Head").add(new THREE.Vector3(0, 0.08, 0.02)), v3([0, HEAD_TOP - 0.1, 0]));
+addSeg("Head", W("Head").add(new THREE.Vector3(0, 0.08, 0.02)), v3([0, headTop - 0.1, 0]));
 for (const side of ["l", "r"]) {
   const m = (p) => (side === "l" ? p : mirror(p));
   addSeg(`clavicle_${side}`, W(`clavicle_${side}`), W(`upperarm_${side}`));
@@ -130,7 +146,7 @@ for (const side of ["l", "r"]) {
   addSeg(`ball_${side}`, W(`ball_${side}`), W(`ball_leaf_${side}`));
 }
 for (const s of seg) if (s.j < 0) throw new Error(`no joint ${s.bone}`);
-const crotchY = 0.74;
+const crotchY = ly(0.74);
 const shoulderY = L.upperarm_l[1];
 
 function allowed(bone, x, y) {
@@ -138,9 +154,9 @@ function allowed(bone, x, y) {
   if (side && Math.sign(x || 1) !== side && Math.abs(x) > 0.02) return false;
   const ax = Math.abs(x);
   if (/thigh|calf|foot|ball/.test(bone)) return y < crotchY + 0.14;
-  if (/upperarm|lowerarm|hand/.test(bone)) return y > 0.75 && (ax > 0.215 || (y > shoulderY - 0.09 && ax > 0.14));
+  if (/upperarm|lowerarm|hand/.test(bone)) return y > ly(0.75) && (ax > 0.215 || (y > shoulderY - 0.09 && ax > 0.14));
   if (/clavicle/.test(bone)) return y > shoulderY - 0.15 && ax > 0.04;
-  if (bone === "Head" || bone === "neck_01") return y > 1.42;
+  if (bone === "Head" || bone === "neck_01") return y > ly(1.42);
   // torso: not in the legs, not in the free-hanging arms
   if (y < crotchY - 0.12) return false;
   if (ax > 0.24 && y < shoulderY - 0.05) return false;
@@ -199,6 +215,42 @@ for (let i = 0; i < n; i++) {
   four.forEach(([s, w], k) => { J[i * 4 + k] = seg[s].j; WT[i * 4 + k] = w / sum; });
 }
 
+// ---- Restyle -------------------------------------------------------------------------------
+// The game paints kit and face from the original shape (kept as _REST); the shape itself is
+// toned towards adult proportions: longer legs (above), smaller head and hands, flatter nose.
+const rest = original;
+const headJ = joints.indexOf(byName.get("Head"));
+const headPivot = W("Head");
+const handPivot = { l: W("hand_l"), r: W("hand_r") };
+const handJ = { l: joints.indexOf(byName.get("hand_l")), r: joints.indexOf(byName.get("hand_r")) };
+for (let i = 0; i < n; i++) {
+  let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+  // Nose: pull the tip back towards the face so only a soft bump is left.
+  if (Math.abs(x) < NOSE.halfWidth && y > NOSE.low && y < NOSE.high) {
+    const along = Math.sin(((y - NOSE.low) / (NOSE.high - NOSE.low)) * Math.PI);
+    const across = 1 - Math.abs(x) / NOSE.halfWidth;
+    const limit = NOSE.face + NOSE.keep * along * across;
+    if (z > limit) z = limit + (z - limit) * 0.25;
+  }
+  let wHead = 0, wHand = { l: 0, r: 0 };
+  for (let k = 0; k < 4; k++) {
+    const j = J[i * 4 + k], w = WT[i * 4 + k];
+    if (j === headJ) wHead += w;
+    if (j === handJ.l) wHand.l += w;
+    if (j === handJ.r) wHand.r += w;
+  }
+  const shrink = (pivot, w, s) => {
+    const f = 1 - w * (1 - s);
+    x = pivot.x + (x - pivot.x) * f;
+    y = pivot.y + (y - pivot.y) * f;
+    z = pivot.z + (z - pivot.z) * f;
+  };
+  if (wHead > 0) shrink(headPivot, wHead, HEAD_SCALE);
+  if (wHand.l > 0) shrink(handPivot.l, wHand.l, HAND_SCALE);
+  if (wHand.r > 0) shrink(handPivot.r, wHand.r, HAND_SCALE);
+  pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+}
+
 // ---- Write ---------------------------------------------------------------------------------
 for (const [name, o] of obj) {
   const node = doc.getRoot().listNodes().find((x) => x.getName() === name);
@@ -219,6 +271,7 @@ g.setIndex(new THREE.BufferAttribute(Uint32Array.from(srcIdx), 1));
 g.computeVertexNormals();
 const prim = doc.createPrimitive()
   .setAttribute("POSITION", acc("VEC3", pos))
+  .setAttribute("_REST", acc("VEC3", rest))
   .setAttribute("NORMAL", acc("VEC3", g.getAttribute("normal").array))
   .setAttribute("JOINTS_0", acc("VEC4", J))
   .setAttribute("WEIGHTS_0", acc("VEC4", WT))
@@ -226,7 +279,7 @@ const prim = doc.createPrimitive()
   .setMaterial(mat);
 const mesh = doc.createMesh("Body").addPrimitive(prim);
 body.setMesh(mesh);
-await doc.transform(prune(), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
+await doc.transform(prune(), quantize({ pattern: /^(NORMAL|JOINTS|WEIGHTS)/, quantizeNormal: 10 }));
 for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose();
 await io.write(out, doc);
 

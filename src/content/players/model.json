@@ -4,7 +4,7 @@
   "animations": "/models/players/animations.glb",
   "height": 1.85,
   "positionTracks": ["pelvis"],
-  "positionScale": 0.843,
+  "positionScale": 0.942,
   "clips": {
     "idle": "Idle",
     "talk": "Talk",
@@ -41,17 +41,19 @@
     "eyeX": 0.0237,
     "eyeH": 0.9126,
     "eyeR": 0.0075,
-    "pupilR": 0.0042,
-    "pupilIn": 0.001,
-    "pupilDown": 0.0005,
+    "sclera": false,
+    "pupilR": 0.0036,
+    "pupilIn": 0.0,
+    "pupilDown": 0.0,
     "browX": 0.024,
     "browH": 0.9265,
     "browHalf": 0.0135,
-    "browThick": 0.0028,
-    "browArch": 0.002,
+    "browThick": 0.0018,
+    "browArch": 0.001,
     "mouthH": 0.861,
-    "mouthCurve": 0.002,
-    "mouthHalf": 0.011,
-    "mouthThick": 0.0018
+    "mouthCurve": 0.0008,
+    "mouthShade": 0.72,
+    "mouthHalf": 0.008,
+    "mouthThick": 0.0012
   }
 }

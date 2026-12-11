@@ -42,15 +42,21 @@ export function kitGeometry(mesh: SkinnedMesh): BufferGeometry {
   if (cached) return cached;
 
   const geo = mesh.geometry.clone();
-  const pos = geo.getAttribute("position") as BufferAttribute;
+  // Paint coordinates come from the body's original shape when the file keeps it (_rest).
+  const pos = (geo.getAttribute("_rest") ?? geo.getAttribute("position")) as BufferAttribute;
+  const shape = geo.getAttribute("position") as BufferAttribute;
   const idx = geo.getAttribute("skinIndex");
   const wt = geo.getAttribute("skinWeight");
   const bones = mesh.skeleton.bones;
   const n = pos.count;
 
-  geo.computeBoundingBox();
-  const minY = geo.boundingBox!.min.y;
-  const height = geo.boundingBox!.max.y - minY || 1;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    minY = Math.min(minY, pos.getY(i));
+    maxY = Math.max(maxY, pos.getY(i));
+  }
+  const height = maxY - minY || 1;
 
   const arms = (["l", "r"] as const).map((side) => {
     const shoulder = bindPosition(mesh, `upperarm_${side}`);
@@ -89,7 +95,7 @@ export function kitGeometry(mesh: SkinnedMesh): BufferGeometry {
     let t = -1;
     if (arm > 0) {
       const a = arms[left >= arm / 2 ? 0 : 1]!;
-      p.fromBufferAttribute(pos, i).sub(a.shoulder);
+      p.fromBufferAttribute(shape, i).sub(a.shoulder);
       t = p.dot(a.axis) / a.len2;
     }
     parts[i * 4] = head;
@@ -108,6 +114,7 @@ export function kitGeometry(mesh: SkinnedMesh): BufferGeometry {
   }
   geo.setAttribute("kitRest", new BufferAttribute(rest, 3));
   geo.setAttribute("kitParts", new BufferAttribute(parts, 4));
+  geo.deleteAttribute("_rest");
   if (!geo.getAttribute("normal")) geo.computeVertexNormals();
   prepared.set(mesh.geometry, geo);
   return geo;
@@ -195,13 +202,13 @@ vec3 faceColor(float x, float h, float z) {
     if (er < ${n3(f.eyeR)}) {
       kitRough = 0.25;
       vec2 pc = e - vec2(${n3(-f.pupilIn)}, ${n3(-f.pupilDown)});
-      return length(pc) < ${n3(f.pupilR)} ? vec3(0.05, 0.04, 0.04) : vec3(0.96);
+      return length(pc) < ${n3(f.pupilR)} ? vec3(0.05, 0.04, 0.04) : ${f.sclera ? "vec3(0.96)" : "kSkin"};
     }
     float bx = ax - ${n3(f.browX)};
     float bh = h - ${n3(f.browH)} + ${n3(f.browArch)} * bx * bx / ${n3(f.browHalf * f.browHalf)};
     if (abs(bx) < ${n3(f.browHalf)} && abs(bh) < ${n3(f.browThick)}) { kitRough = 0.9; return kBrow; }
     float mh = h - ${n3(f.mouthH)} - ${n3(f.mouthCurve)} * (x * x) / ${n3(f.mouthHalf * f.mouthHalf)};
-    if (ax < ${n3(f.mouthHalf)} && abs(mh) < ${n3(f.mouthThick)}) return kSkin * 0.45;
+    if (ax < ${n3(f.mouthHalf)} && abs(mh) < ${n3(f.mouthThick)}) return kSkin * ${n3(f.mouthShade)};
   }
   return kSkin;
 }
@@ -246,6 +253,6 @@ vec3 kitColor() {
       .replace("vec4 diffuseColor = vec4( diffuse, opacity );", "vec4 diffuseColor = vec4( kitColor(), opacity );")
       .replace("float roughnessFactor = roughness;", "float roughnessFactor = kitRough;");
   };
-  mat.customProgramCacheKey = () => "kit-v2";
+  mat.customProgramCacheKey = () => "kit-v3";
   return mat;
 }
