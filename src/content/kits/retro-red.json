@@ -1,0 +1,6 @@
+{
+  "id": "retro-red",
+  "name": "Retro 1-2-1",
+  "outfield": { "shirt": "#dc2626", "trim": "#fef3c7", "shorts": "#fef3c7", "socks": "#dc2626", "boots": "#111318" },
+  "keeper": { "shirt": "#16a34a", "trim": "#111318", "shorts": "#111318", "socks": "#16a34a", "boots": "#111318", "gloves": "#fef3c7" }
+}

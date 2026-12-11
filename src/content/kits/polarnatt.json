@@ -1,0 +1,6 @@
+{
+  "id": "polarnatt",
+  "name": "Polarnatt",
+  "outfield": { "shirt": "#0f172a", "trim": "#e2e8f0", "shorts": "#0f172a", "socks": "#e2e8f0", "boots": "#111318" },
+  "keeper": { "shirt": "#a78bfa", "trim": "#111318", "shorts": "#111318", "socks": "#a78bfa", "boots": "#111318", "gloves": "#e2e8f0" }
+}

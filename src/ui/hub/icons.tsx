@@ -84,4 +84,63 @@ export const icons = {
       <path d="M6.3 6.3a8 8 0 000 11.4M17.7 6.3a8 8 0 010 11.4" />
     </Icon>
   ),
+  check: (
+    <Icon size={16}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  ),
+  ball: (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5l3.5 2.5-1.3 4h-4.4l-1.3-4z" />
+    </Icon>
+  ),
+  bell: (
+    <Icon>
+      <path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2zM10 20a2 2 0 004 0" />
+    </Icon>
+  ),
+  lock: (
+    <Icon size={16}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 018 0v3" />
+    </Icon>
+  ),
+  plus: (
+    <Icon size={18}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  ),
+  clock: (
+    <Icon size={16}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  ),
+  gavel: (
+    <Icon size={18}>
+      <path d="M14 4l6 6M11 7l6 6M12.5 5.5l-5 5 4 4 5-5M9.5 12.5L3 19l2 2 6.5-6.5M13 21h8" />
+    </Icon>
+  ),
+  up: (
+    <Icon size={14}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </Icon>
+  ),
+  down: (
+    <Icon size={14}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </Icon>
+  ),
+  pause: (
+    <Icon size={18}>
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </Icon>
+  ),
+  star: (
+    <Icon size={16}>
+      <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
+    </Icon>
+  ),
 };

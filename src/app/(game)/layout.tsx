@@ -1,10 +1,5 @@
-import { TopNav } from "@/ui/hub/TopNav";
+import { GameShell } from "@/ui/shell/GameShell";
 
 export default function GameLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="shell">
-      <TopNav />
-      {children}
-    </div>
-  );
+  return <GameShell>{children}</GameShell>;
 }

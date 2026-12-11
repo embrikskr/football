@@ -1,77 +1,96 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { icons } from "./icons";
-import { countdown, dayLabel, nextKickoff } from "./time";
-import { club, cup, lastMatch, liveNow, nextLeague, players, seasonPass, table, type MockPlayer } from "@/ui/mock/club";
-import { kits, stadiums } from "@/ui/mock/content";
+import { dayLabel, nextKickoff } from "./time";
+import { club, cup, lastMatch, liveNow, nextLeague, news, passRewards, seasonPass, leagueTable } from "@/ui/mock/club";
+import { kits } from "@/ui/mock/content";
+import { Ball, Crest, Jersey, Sparkles, Trophy } from "@/ui/kit/art";
+import { nf, Sticker, useNow } from "@/ui/kit/ui";
+import "./hub.css";
 
-const ClubScene = dynamic(() => import("@/ui/scene/ClubScene"), { ssr: false });
-
-const POS_LABEL: Record<MockPlayer["pos"], string> = { K: "Keeper", FO: "Forsvar", MB: "Midtbane", SP: "Spiss" };
-const nf = new Intl.NumberFormat("nb-NO");
-
-/** Ticks once a second after mount. Null on the server so markup matches. */
-function useNow() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
+function split(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 }
+const pad = (n: number) => String(n).padStart(2, "0");
 
 function SeasonPassCard() {
   const pct = Math.round((seasonPass.xp / seasonPass.xpForNext) * 100);
+  const next = passRewards.find((r) => r.tier === seasonPass.tier + 1);
+  const kit = next?.kitId ? kits[next.kitId] : undefined;
   return (
-    <Link href="/pass" className="card card--pass">
-      <div className="card__row">
-        <span className="tag tag--dark">Sesongpass</span>
-        <span className="pass__tier">
-          Nivå <b>{seasonPass.tier}</b>
+    <Link href="/pass" className="hcard hcard--pass">
+      <div className="hcard__tex tex-halftone" />
+      <div className="pass-card__body">
+        <Sticker tone="white" tilt={-3}>
+          Sesongpass
+        </Sticker>
+        <div className="pass-card__tier">
+          <small>Nivå</small>
+          <b>{seasonPass.tier}</b>
           <small>/ {seasonPass.maxTier}</small>
-        </span>
+        </div>
+        <div className="xpbar">
+          <span style={{ width: `${pct}%` }} />
+          {Array.from({ length: 9 }, (_, i) => (
+            <i key={i} style={{ left: `${(i + 1) * 10}%` }} />
+          ))}
+        </div>
+        <span className="pass-card__xp">{seasonPass.xpForNext - seasonPass.xp} XP til nivå {seasonPass.tier + 1}</span>
       </div>
-      <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${pct}%` }} />
-      </div>
-      <div className="card__row">
-        <span className="display-s">{seasonPass.xpForNext - seasonPass.xp} XP til nivå {seasonPass.tier + 1}</span>
-        <span className="muted">{seasonPass.name}</span>
+      <div className="pass-card__reward">
+        <Sparkles />
+        {kit ? <Jersey shirt={kit.outfield.shirt} trim={kit.outfield.trim} size={88} number={8} /> : <Ball size={64} />}
+        <span>Neste: {next?.name}</span>
       </div>
     </Link>
   );
 }
 
 function SmallCards() {
-  const won = lastMatch.outcome === "Seier";
+  const me = leagueTable.findIndex((r) => r.me) + 1;
+  const row = leagueTable[me - 1];
   return (
-    <div className="card-pair">
-      <Link href="/liga" className="card card--small">
-        <span className="tag">Siste kamp</span>
-        <div className="score">
-          <span>{lastMatch.home}</span>
+    <div className="hcard-pair">
+      <Link href="/liga" className="hcard hcard--result">
+        <div className="hcard__tex tex-rays" />
+        <Sticker tone="ink" tilt={-2}>
+          Siste kamp
+        </Sticker>
+        <div className="result">
+          <Crest short="SIL" primary="#ff8a1f" secondary="#fff" size={34} />
           <b>
-            {lastMatch.homeGoals}–{lastMatch.awayGoals}
+            {lastMatch.homeGoals}
+            <i>–</i>
+            {lastMatch.awayGoals}
           </b>
-          <span>{lastMatch.away}</span>
+          <Crest short={club.short} primary={club.colors.primary} secondary={club.colors.secondary} size={34} />
         </div>
-        <span className={`pill ${won ? "pill--win" : "pill--loss"}`}>{lastMatch.outcome} · Se sammendrag</span>
+        <span className="result__note">
+          <span className="pill pill--win">Seier</span> Kampens spiller: {lastMatch.motm.split(" ")[1]}
+        </span>
       </Link>
-      <Link href="/liga" className="card card--small card--table">
-        <span className="tag">Divisjon {club.division}</span>
+      <Link href="/liga" className="hcard hcard--table">
+        <div className="hcard__tex tex-halftone tex-halftone--soft" />
+        <Sticker tone="ink" tilt={2}>
+          Divisjon {club.division}
+        </Sticker>
         <div className="table-pos">
-          <b>{table.position}.</b>
+          <b>{me}.</b>
           <span>
-            plass av {table.teams}
+            plass
             <br />
-            {table.points} poeng · {table.played} kamper
+            <em>{row ? row.w * 3 + row.d : 0} poeng</em>
           </span>
         </div>
-        <span className="muted">Topp 2 rykker opp</span>
+        <div className="ladder">
+          {leagueTable.map((r, i) => (
+            <i key={r.club} className={r.me ? "is-me" : i < 2 ? "is-up" : i > 7 ? "is-down" : ""} />
+          ))}
+        </div>
       </Link>
     </div>
   );
@@ -79,28 +98,42 @@ function SmallCards() {
 
 function NextMatchCard({ now }: { now: Date | null }) {
   const at = now ? nextKickoff(now, nextLeague.kickoff, [1, 2, 3, 4, 5]) : null;
-  const [home, away] = nextLeague.home ? [club.name, nextLeague.opponent] : [nextLeague.opponent, club.name];
+  const t = now && at ? split(at.getTime() - now.getTime()) : null;
   return (
-    <Link href="/taktikk" className="card card--match">
-      <div className="card__row card__row--start">
-        <span className="tag tag--light">Ligakamp</span>
+    <Link href="/taktikk" className="hcard hcard--match">
+      <div className="hcard__tex tex-rays tex-rays--right" />
+      <div className="hcard__row">
+        <Sticker tone="white" tilt={-2}>
+          Ligakamp
+        </Sticker>
         <span className="when">{now && at ? dayLabel(now, at) : " "}</span>
-        <span className="muted">Runde {nextLeague.round}</span>
+        <span className="round">Runde {nextLeague.round}</span>
       </div>
-      <h2 className="display-l">
-        {home}
-        <span className="vs">mot</span>
-        {away}
-      </h2>
-      <p className="countdown">
-        Avspark om <b suppressHydrationWarning>{now && at ? countdown(at.getTime() - now.getTime()) : "–"}</b>
-      </p>
-      <p className="card__meta">
-        <span className={nextLeague.tacticSaved ? "ok" : "warn"}>{nextLeague.tacticSaved ? "Taktikk lagret" : "Ingen taktikk lagret"}</span>
-        <span>{nextLeague.tacticSummary}</span>
-      </p>
-      <p className="muted small">Kampen spilles uansett om du er pålogget.</p>
-      <span className="card__chev">{icons.chevron}</span>
+      <div className="versus">
+        <div className="versus__team">
+          <Crest short={club.short} primary={club.colors.primary} secondary={club.colors.secondary} size={58} />
+          <b>{club.name}</b>
+        </div>
+        <span className="versus__vs">VS</span>
+        <div className="versus__team">
+          <Crest short={nextLeague.opponentShort} primary={nextLeague.opponentColors.primary} secondary={nextLeague.opponentColors.secondary} size={58} />
+          <b>{nextLeague.opponent}</b>
+        </div>
+      </div>
+      <div className="countdown-row">
+        <span className="countdown-row__label">Avspark om</span>
+        {(["h", "m", "s"] as const).map((k) => (
+          <span key={k} className="tbox" suppressHydrationWarning>
+            <b>{t ? pad(t[k]) : "--"}</b>
+            <small>{k === "h" ? "t" : k}</small>
+          </span>
+        ))}
+      </div>
+      <div className="hcard__foot">
+        <span className="chip-ok">{icons.check} Taktikk lagret</span>
+        <span className="muted">{nextLeague.tacticSummary}</span>
+        <span className="hcard__chev">{icons.chevron}</span>
+      </div>
     </Link>
   );
 }
@@ -108,31 +141,50 @@ function NextMatchCard({ now }: { now: Date | null }) {
 function CupCard({ now }: { now: Date | null }) {
   const at = now ? nextKickoff(now, cup.kickoff, [cup.weekday]) : null;
   return (
-    <Link href="/liga" className="card card--cup">
-      <div className="card__row card__row--start">
-        <span className="tag tag--light">{cup.kind}</span>
+    <Link href="/liga" className="hcard hcard--cup">
+      <div className="hcard__tex tex-rays tex-rays--cup" />
+      <div className="cup__art">
+        <Trophy size={92} />
+      </div>
+      <div className="hcard__row">
+        <Sticker tone="white" tilt={-2}>
+          {cup.kind}
+        </Sticker>
         <span className="when">{now && at ? dayLabel(now, at) : " "}</span>
       </div>
-      <h3 className="display-m">{cup.name}</h3>
-      <p className="small">
-        {cup.signedUp} av {cup.teams} lag påmeldt · Premie: {cup.prize}
+      <h3 className="display display--l">{cup.name}</h3>
+      <p className="cup__meta">
+        <b>{cup.signedUp}</b>/{cup.teams} lag påmeldt
+        <br />
+        Premie: {cup.prize}
       </p>
-      <span className="card__chev">{icons.chevron}</span>
+      <span className="hcard__chev">{icons.chevron}</span>
     </Link>
   );
 }
 
 function PlayCard() {
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.target as HTMLElement)?.tagName !== "INPUT") router.push("/trening");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
   return (
-    <div className="card card--play">
-      <div className="card__row">
-        <span className="eyebrow">Kampmodus</span>
-        <span className="live">
-          {icons.live} {nf.format(liveNow.matches)} kamper nå · {nf.format(liveNow.watching)} ser på
-        </span>
+    <div className="hcard hcard--play">
+      <div className="hcard__tex tex-halftone tex-halftone--purple" />
+      <div className="play__art" aria-hidden>
+        <Jersey shirt="#1f6feb" trim="#c6f432" size={74} number={9} />
+        <Jersey shirt="#ff7a1a" trim="#111318" size={84} number={1} />
+        <Jersey shirt="#1f6feb" trim="#c6f432" size={74} number={8} />
       </div>
-      <h3 className="display-xl">Treningskamp</h3>
-      <p className="small">Test taktikken mot et KI-lag. Teller ikke i tabellen.</p>
+      <span className="eyebrow">Kampmodus</span>
+      <h3 className="display display--xl">Treningskamp</h3>
+      <p className="play__live">
+        <span className="live-dot" /> {nf.format(liveNow.matches)} kamper nå · {nf.format(liveNow.watching)} ser på
+      </p>
       <Link href="/trening" className="cta">
         <span>Spill</span>
         <kbd>Enter</kbd>
@@ -142,83 +194,45 @@ function PlayCard() {
   );
 }
 
-function SquadPanel({ highlightedId, onHighlight }: { highlightedId: string | null; onHighlight: (id: string | null) => void }) {
-  const starters = players.filter((p) => p.role === "start");
-  const bench = players.filter((p) => p.role === "bench");
-  const row = (p: MockPlayer) => (
-    <li
-      key={p.id}
-      className={`squad__row${highlightedId === p.id ? " is-hl" : ""}`}
-      onMouseEnter={() => onHighlight(p.id)}
-      onMouseLeave={() => onHighlight(null)}
-    >
-      <span className="squad__num">{p.shirt}</span>
-      <span className="squad__name">
-        {p.name}
-        <small>
-          {POS_LABEL[p.pos]} · {p.age} år
-        </small>
-      </span>
-      <span className="squad__form" title={`Form ${p.form} %`}>
-        <span style={{ width: `${p.form}%` }} className={p.form < 60 ? "low" : ""} />
-      </span>
-      <span className="squad__skill">{p.skill}</span>
-    </li>
-  );
+function NewsStack() {
+  const icon = { kamp: icons.ball, marked: icons.marked, stall: icons.stall } as const;
   return (
-    <aside className="squad">
-      <div className="squad__head">
-        <span className="eyebrow">Startfemmer</span>
-        <span className="formation">{club.formation}</span>
-      </div>
-      <ul>{starters.map(row)}</ul>
-      <div className="squad__head squad__head--sub">
-        <span className="eyebrow">Benk</span>
-        <span className="muted small">Flygende bytter</span>
-      </div>
-      <ul>{bench.map(row)}</ul>
-      <Link href="/stall" className="squad__link">
-        Hele stallen {icons.chevron}
-      </Link>
+    <aside className="news">
+      {news.map((n) => (
+        <div key={n.title} className={`news__item news__item--${n.kind}`}>
+          <span className="news__icon">{icon[n.kind as keyof typeof icon]}</span>
+          <div>
+            <b>{n.title}</b>
+            <small>{n.detail}</small>
+          </div>
+        </div>
+      ))}
     </aside>
   );
 }
 
 export function HubScreen() {
   const now = useNow();
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const kit = kits[club.kitId];
-  const stadium = stadiums[club.stadiumId];
-  const starters = players.filter((p) => p.role === "start");
-
   return (
     <main className="hub">
-      <div className="hub__scene">
-        {kit && stadium && (
-          <ClubScene kit={kit} stadium={stadium} starters={starters} highlightedId={highlightedId} onHighlight={setHighlightedId} />
-        )}
-      </div>
-      <div className="hub__vignette" />
-
       <section className="hub__left">
         <SeasonPassCard />
-        <SmallCards />
         <div className="spacer" />
         <NextMatchCard now={now} />
         <CupCard now={now} />
         <PlayCard />
       </section>
-
+      <div className="hub__right">
+        <NewsStack />
+        <SmallCards />
+      </div>
       <div className="hub__clubname">
-        <span className="crest">{club.short}</span>
+        <Crest short={club.short} primary={club.colors.primary} secondary={club.colors.secondary} size={44} />
         <div>
           <b>{club.name}</b>
-          <small>{stadium?.name} · {nf.format(stadium?.capacity ?? 0)} plasser</small>
+          <small>Startfemmer · {club.formation} · Divisjon {club.division}</small>
         </div>
       </div>
-
-      <SquadPanel highlightedId={highlightedId} onHighlight={setHighlightedId} />
-
       <footer className="hub__footer">
         <a href="#">Om spillet</a>
         <a href="#">Slik spiller du</a>

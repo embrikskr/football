@@ -1,0 +1,6 @@
+{
+  "id": "midnattsol",
+  "name": "Midnattsol",
+  "outfield": { "shirt": "#f97316", "trim": "#7c2d12", "shorts": "#7c2d12", "socks": "#f97316", "boots": "#111318" },
+  "keeper": { "shirt": "#0ea5e9", "trim": "#111318", "shorts": "#111318", "socks": "#0ea5e9", "boots": "#111318", "gloves": "#7c2d12" }
+}
