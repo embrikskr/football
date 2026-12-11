@@ -48,11 +48,18 @@
     "numberLow": 0.62,
     "numberSize": 0.15
   },
-  "smoothPasses": 4,
+  "smoothPasses": 6,
   "inflate": {
     "shirt": 0.008,
     "shorts": 0.012,
     "socks": 0.003,
     "boots": 0.004
+  },
+  "proportions": {
+    "Head": 1.13,
+    "hand_l": 1.15,
+    "hand_r": 1.15,
+    "foot_l": 1.1,
+    "foot_r": 1.1
   }
 }

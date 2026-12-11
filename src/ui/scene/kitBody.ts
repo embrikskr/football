@@ -35,7 +35,6 @@ function vertexRegion(h: number, r: number, head: number, hand: number, fore: nu
 }
 
 const INFLATE: Partial<Record<Region, number>> = model.inflate;
-const SMOOTH: Partial<Record<Region, boolean>> = { shirt: true, shorts: true };
 
 const prepared = new WeakMap<BufferGeometry, BufferGeometry>();
 
@@ -122,7 +121,8 @@ export function kitGeometry(mesh: SkinnedMesh): BufferGeometry {
     }
   }
   const smooth = new Set<string>();
-  for (let i = 0; i < n; i++) if (SMOOTH[regions[i]!]) smooth.add(keyOf[i]!);
+  // Everything but head and hands is smoothed: the base body is anatomical, our style is not.
+  for (let i = 0; i < n; i++) if (parts[i * 4]! < 0.5 && parts[i * 4 + 1]! < 0.5) smooth.add(keyOf[i]!);
   for (let pass = 0; pass < model.smoothPasses; pass++) {
     const next: [string, [number, number, number]][] = [];
     for (const k of smooth) {

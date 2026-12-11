@@ -66,8 +66,18 @@ async function shrink(doc, size) {
   const root = doc.getRoot();
   for (const anim of root.listAnimations()) {
     const name = CLIPS[anim.getName()];
-    if (name) anim.setName(name);
-    else anim.dispose();
+    if (!name) {
+      anim.dispose();
+      continue;
+    }
+    anim.setName(name);
+    // Bone scale is ours to set (stylised proportions), so drop the clips' constant scale tracks.
+    for (const ch of anim.listChannels()) {
+      if (ch.getTargetPath() === "scale") {
+        ch.getSampler()?.dispose();
+        ch.dispose();
+      }
+    }
   }
   for (const node of root.listNodes()) {
     if (node.getMesh()) node.setMesh(null).setSkin(null);

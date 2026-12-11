@@ -74,6 +74,12 @@ export function RiggedFootballer(props: FootballerProps) {
       obj.updateMatrixWorld(true);
       headBone.attach(piece);
     }
+    // Stylised proportions (bigger head, hands and feet). Set after the hair is attached so it scales too.
+    const proportions: Record<string, number> = model.proportions;
+    obj.traverse((o) => {
+      const k = proportions[o.name];
+      if (k && (o as { isBone?: boolean }).isBone) o.scale.setScalar(k);
+    });
     return { object: obj, fit: model.height / height };
   }, [body.scene, hairGltf.scene, skin, hair, hairStyle, keeper, c, shirtNumber]);
 
