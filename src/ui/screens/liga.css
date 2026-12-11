@@ -1,0 +1,323 @@
+.zones {
+  display: flex;
+  gap: 10px;
+}
+.zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.zone--up svg {
+  color: var(--text);
+}
+.zone--down svg {
+  color: var(--coral);
+}
+.liga__grid {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 24px;
+  align-items: start;
+}
+.ltable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  font-size: 15px;
+}
+.ltable th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 0 8px 4px;
+  text-align: center;
+}
+.ltable td {
+  padding: 8px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.04);
+  font-variant-numeric: tabular-nums;
+}
+.ltable .l {
+  text-align: left;
+}
+.ltable td:first-child {
+  border-radius: 12px 0 0 12px;
+}
+.ltable td:last-child {
+  border-radius: 0 12px 12px 0;
+}
+.ltable tr.is-up td:first-child {
+  box-shadow: inset 4px 0 0 var(--lime);
+}
+.ltable tr.is-down td:first-child {
+  box-shadow: inset 4px 0 0 var(--coral);
+}
+.ltable tr.is-me td {
+  background: var(--surface-3);
+}
+.ltable tr:hover td {
+  background: rgba(255, 255, 255, 0.09);
+}
+.ltable tr.is-me:hover td {
+  background: rgba(255, 255, 255, 0.12);
+}
+.pos {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+}
+.is-up .pos {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.is-down .pos {
+  background: var(--surface-3);
+  color: var(--neg);
+}
+.clubcell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clubcell .crest-svg {
+  filter: none;
+}
+.pos-gd {
+  color: var(--text);
+  font-weight: 700;
+}
+.neg-gd {
+  color: var(--neg);
+  font-weight: 700;
+}
+.form {
+  display: flex;
+  gap: 3px;
+}
+.form i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+}
+.f-V {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.f-U {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.f-T {
+  background: var(--surface-3);
+  color: var(--neg);
+}
+.pts {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 22px;
+}
+.liga__foot {
+  margin: 12px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scorers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.scorers li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.scorers li.is-me {
+  background: rgba(255, 255, 255, 0.064);
+}
+.scorers span:nth-child(2) {
+  flex: 1;
+}
+.scorers b {
+  display: block;
+}
+.scorers small {
+  color: var(--muted);
+}
+.goals {
+  font-family: var(--display);
+  font-size: 19px;
+}
+.liga__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.liga__side .panel__title {
+  font-size: 26px;
+}
+.nextm,
+.cupbox {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--r-l);
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow);
+}
+.nextm .tex-rays,
+.cupbox .tex-rays {
+  z-index: -1;
+}
+.nextm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+}
+.nextm__teams {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.nextm__vs {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--faint);
+}
+.nextm__names {
+  font-family: var(--display);
+  font-size: 24px;
+}
+.live {
+  display: grid;
+  grid-template-columns: 58px 1fr 30px auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.live__min {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--coral);
+  grid-row: span 2;
+}
+.live__teams {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 2px;
+}
+.live__score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--display);
+  font-size: 18px;
+  gap: 2px;
+}
+.live__div {
+  display: none;
+}
+.live .btn {
+  grid-row: span 2;
+}
+.fx {
+  display: grid;
+  grid-template-columns: 34px 96px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.fx.is-upcoming {
+  color: var(--muted);
+}
+.fx__round {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fx__day {
+  font-size: 12px;
+}
+.fx__opp b {
+  color: #fff;
+}
+.fx__res {
+  min-width: 46px;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+}
+.fx__res.w {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.fx__res.l {
+  background: var(--surface-3);
+  color: var(--neg);
+}
+.fx__res.d {
+  background: rgba(255, 255, 255, 0.2);
+}
+.fx__res.u {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+.cupbox {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+}
+.cupbox > div {
+  flex: 1;
+}
+.cupbox .display {
+  margin: 6px 0 2px;
+}
+.cupbox p {
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .liga__grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "fjordarena",
+  "name": "Fjordarena",
+  "capacity": 1200,
+  "pitch": { "light": "#3d6f42", "dark": "#36643b", "lines": "#e6ece6" },
+  "boards": ["#1b1e25", "#20242c"],
+  "stand": { "concrete": "#3a3f4a", "roof": "#22262e", "steel": "#6f7682" },
+  "crowd": ["#2d333d", "#3a414c", "#4a525e", "#262a31", "#5b6370", "#343a44"],
+  "floodlight": "#fff6e6",
+  "sky": { "top": "#0b0e14", "middle": "#1a2230", "horizon": "#465062" }
+}

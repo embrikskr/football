@@ -1,0 +1,162 @@
+.taktikk {
+  display: grid;
+  grid-template-columns: 480px 1fr 410px;
+  gap: 24px;
+  align-items: start;
+}
+.tk__label {
+  display: block;
+  margin: 16px 0 8px;
+}
+.tk__label:first-of-type {
+  margin-top: 0;
+}
+.formations {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.formation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+.formation:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.formation b {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 20px;
+}
+.formation.is-on {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.056);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+.formation.is-on b {
+  color: var(--text);
+}
+.tk__note {
+  margin: 10px 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tk__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+.roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.role {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.role .select {
+  width: 100%;
+}
+.tk__center {
+  min-height: 60vh;
+}
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-3);
+  border: 1px solid rgba(120, 170, 255, 0.35);
+  transition: opacity 0.2s;
+}
+.rule.is-off {
+  opacity: 0.5;
+  background: rgba(0, 0, 0, 0.2);
+  border-color: var(--line);
+}
+.rule__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rule__when {
+  font-size: 13px;
+  color: var(--muted);
+}
+.rule__when i {
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+}
+.rule__then {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 20px;
+}
+.rule__then svg {
+  color: var(--text);
+}
+.rule-new {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+}
+.rule-new .select {
+  width: 100%;
+}
+.tk__save {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.tk__save p {
+  margin: 10px 0 0;
+}
+.tk__save .btn {
+  flex-shrink: 0;
+}
+@media (max-width: 1300px) {
+  .taktikk {
+    grid-template-columns: 440px 1fr 360px;
+  }
+}
+@media (max-width: 1000px) {
+  .taktikk {
+    grid-template-columns: 1fr;
+  }
+}
+.formation {
+  color: var(--muted);
+}
+.formation.is-on svg {
+  color: var(--accent);
+}

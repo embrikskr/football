@@ -1,0 +1,343 @@
+.pass__top {
+  display: grid;
+  grid-template-columns: 440px 1fr 360px;
+  gap: 24px;
+  align-items: start;
+  min-height: calc(100vh - 86px - 66px - 300px);
+}
+.pass__info {
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--surface);
+}
+.pass__info .tex-halftone {
+  z-index: -1;
+}
+.pass__title {
+  font-size: 45px;
+  margin: 12px 0 4px;
+}
+.pass__info > .muted {
+  margin: 0 0 16px;
+}
+.pass__level {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pass__lvl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--ink);
+  box-shadow: none;
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 0.85;
+}
+.pass__lvl b {
+  font-size: 29px;
+}
+.pass__lvl small {
+  font-size: 13px;
+}
+.pass__xp {
+  flex: 1;
+}
+.pass__xp small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.xpbar--dark {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.35);
+}
+.xpbar--dark span {
+  background: var(--accent);
+}
+.pass__buy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.pass__buy .btn {
+  flex-shrink: 0;
+}
+.pass__preview {
+  align-self: start;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  backdrop-filter: blur(6px);
+}
+.pass__quests .panel__title {
+  font-size: 26px;
+}
+.quest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.quest__xp {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.064);
+  color: var(--text);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+}
+.quest__body {
+  flex: 1;
+  font-size: 13px;
+}
+.quest__body b {
+  display: block;
+  margin-bottom: 5px;
+}
+.quest__bar {
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.quest__bar span {
+  display: block;
+  height: 100%;
+  background: var(--lime);
+}
+.quest__n {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.quest.is-done .quest__xp {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.track-wrap {
+  position: relative;
+  margin-top: 18px;
+  display: flex;
+  gap: 12px;
+}
+.track__labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+.track__label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  writing-mode: vertical-rl;
+  height: 120px;
+  width: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 15px;
+}
+.track__label--premium {
+  background: var(--surface);
+  color: var(--ink);
+  
+}
+.track__label svg {
+}
+.track {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 4px 14px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  mask-image: linear-gradient(90deg, transparent, #000 2%, #000 96%, transparent);
+}
+.tier {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 150px;
+}
+.tier__num {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+}
+.tier.is-unlocked .tier__num {
+  background: var(--surface-3);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.tier.is-current .tier__num {
+  background: var(--text);
+  color: var(--ink);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25), 0 0 20px rgba(255, 255, 255, 0.6);
+}
+.reward {
+  position: relative;
+  height: 120px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 8px 8px 10px;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--surface);
+  transition: transform 0.18s ease, border-color 0.18s;
+}
+button.reward:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.reward--premium {
+  background: var(--surface);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.reward--empty {
+  background: rgba(255, 255, 255, 0.03);
+  border-style: dashed;
+}
+.reward__glow {
+  position: absolute;
+  inset: 0;
+  background: none;
+  opacity: 0.3;
+  pointer-events: none;
+}
+.reward__art {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35));
+}
+.reward__art svg {
+  max-height: 64px;
+}
+.reward__name {
+  position: relative;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+}
+.reward__kind {
+  position: relative;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.reward__got,
+.reward__lock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.reward__got {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.reward__lock {
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--muted);
+}
+.reward.is-preview {
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+.xp-art {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 21px;
+  color: var(--muted);
+  paint-order: stroke fill;
+}
+.tier--more {
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  width: 170px;
+  border-radius: 16px;
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+  margin-top: 40px;
+  height: 250px;
+}
+@media (max-width: 1300px) {
+  .pass__top {
+    grid-template-columns: 400px 1fr 320px;
+  }
+}
+@media (max-width: 1000px) {
+  .pass__top {
+    grid-template-columns: 1fr;
+  }
+}
+.pass__top > .pass__preview {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  align-items: flex-start;
+  text-align: left;
+  margin-top: -8px;
+}
+@media (max-width: 1000px) {
+  .pass__top > .pass__preview {
+    grid-row: auto;
+  }
+}
+@media (min-width: 1001px) {
+  .pass__top > .pass__info {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pass__top > .pass__quests {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
