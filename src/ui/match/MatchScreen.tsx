@@ -18,9 +18,9 @@ import { leagueSession, TRAINING, trainingSession } from "./setup";
 import "./match.css";
 
 const SPEEDS = [1, 2, 4, 8] as const;
-const PRESS_SHORT = { high: "Høyt", mid: "Middels", low: "Lavt" } as const;
-const STYLE_SHORT = { short: "Korte", mixed: "Blandet", long: "Lange" } as const;
-const TEMPO_SHORT = { slow: "Rolig", normal: "Normal", fast: "Høyt" } as const;
+export const PRESS_SHORT = { high: "Høyt", mid: "Middels", low: "Lavt" } as const;
+export const STYLE_SHORT = { short: "Korte", mixed: "Blandet", long: "Lange" } as const;
+export const TEMPO_SHORT = { slow: "Rolig", normal: "Normal", fast: "Høyt" } as const;
 const other = (s: Side): Side => (s === "home" ? "away" : "home");
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,7 @@ interface FeedLine {
   text: string;
 }
 
-function feedFrom(events: readonly MatchEvent[], people: Record<string, PersonInfo>, names: Record<Side, string>, upTo: number): FeedLine[] {
+export function feedFrom(events: readonly MatchEvent[], people: Record<string, PersonInfo>, names: Record<Side, string>, upTo: number): FeedLine[] {
   const n = (id: string) => people[id]?.name ?? id;
   const out: FeedLine[] = [];
   for (const e of events) {
@@ -68,7 +68,7 @@ function feedFrom(events: readonly MatchEvent[], people: Record<string, PersonIn
   return out.reverse();
 }
 
-function Feed({ lines, colors }: { lines: FeedLine[]; colors: Record<Side, string> }) {
+export function Feed({ lines, colors }: { lines: FeedLine[]; colors: Record<Side, string> }) {
   return (
     <ol className="feed">
       {lines.length === 0 && <li className="feed__empty muted">Hendelser kommer her.</li>}
@@ -86,7 +86,7 @@ function Feed({ lines, colors }: { lines: FeedLine[]; colors: Record<Side, strin
 // ---------------------------------------------------------------------------
 // Scoreboard
 
-function Scoreboard({ names, colors, score, t, label, children }: { names: Record<Side, string>; colors: Record<Side, string>; score: { home: number; away: number }; t: number; label: string; children?: React.ReactNode }) {
+export function Scoreboard({ names, colors, score, t, label, children }: { names: Record<Side, string>; colors: Record<Side, string>; score: { home: number; away: number }; t: number; label: string; children?: React.ReactNode }) {
   return (
     <header className="board">
       <div className="board__team">
@@ -112,7 +112,7 @@ function Scoreboard({ names, colors, score, t, label, children }: { names: Recor
   );
 }
 
-function phase(t: number, over: boolean) {
+export function phase(t: number, over: boolean) {
   if (over) return "Slutt";
   if (t >= HALF_LENGTH_MS && t < HALF_LENGTH_MS + 1) return "Pause";
   return t < HALF_LENGTH_MS ? "1. omgang" : "2. omgang";
@@ -121,7 +121,7 @@ function phase(t: number, over: boolean) {
 // ---------------------------------------------------------------------------
 // Live controls
 
-function Choice<T extends string>({ label, options, value, labels, onPick }: { label: string; options: readonly T[]; value: T; labels: Record<T, string>; onPick: (v: T) => void }) {
+export function Choice<T extends string>({ label, options, value, labels, onPick }: { label: string; options: readonly T[]; value: T; labels: Record<T, string>; onPick: (v: T) => void }) {
   return (
     <div className="choice">
       <span className="eyebrow">{label}</span>

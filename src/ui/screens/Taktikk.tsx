@@ -8,6 +8,7 @@ import { useWorld } from "@/ui/state/world";
 import { club as clubOf, myClub, myFixture } from "@/game/league";
 import { THEN_LABEL, WHEN_LABEL } from "@/game/players";
 import { dayLabel, roundDate } from "@/game/schedule";
+import { kickoffLabel } from "@/ui/online/time";
 import type { TacticRule, ThenKey, WhenKey } from "@/game/types";
 import type { Press, Style, Tactics, Tempo } from "@/engine/types";
 import "./taktikk.css";
@@ -52,7 +53,7 @@ const THEN = Object.keys(THEN_LABEL) as ThenKey[];
 
 export function TaktikkScreen() {
   const g = useGame();
-  const { world, setWorld } = useWorld();
+  const { world, act, online } = useWorld();
   const me = myClub(world);
   const [t, setT] = useState<Tactics>(me.tactics);
   const [rules, setRules] = useState<TacticRule[]>(me.rules);
@@ -71,17 +72,12 @@ export function TaktikkScreen() {
 
   const fx = myFixture(world);
   const opp = fx ? clubOf(world, fx.side === "home" ? fx.away : fx.home) : null;
-  const when = fx ? `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00` : "";
+  const kickAt = online?.league.kickoffs[world.round];
+  const when = fx ? (kickAt ? kickoffLabel(kickAt) : `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00`) : "";
   const outfield = me.players.filter((p) => p.pos !== "K");
 
   const save = () => {
-    const next = structuredClone(world);
-    const c = next.clubs.find((x) => x.id === next.myId)!;
-    c.tactics = { ...t };
-    c.rules = rules;
-    c.players = c.players.map((p) => ({ ...p, captain: p.id === captain }));
-    setWorld(next);
-    setSaved(true);
+    void act({ type: "saveTactics", tactics: { ...t }, rules, captain }).then((r) => setSaved(r.ok));
   };
 
   return (

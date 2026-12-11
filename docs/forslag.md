@@ -92,20 +92,35 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 
 ## 7. Det som ikke er bygget ennå
 
-- Server og innlogging (Supabase). Da skal kampene starte selv på avspark, og alle resultater regnes ut på serveren.
+- Overføre treningsligaen fra nettleseren til en online klubb.
+- Varsler (e-post eller push) før avspark.
 - Cup og turneringer på lørdager.
 - Klubb med flere medlemmer og roller.
 - Pause av klubb.
 - Battle pass, kjøp og skins.
 - 3D-kampvisning.
-- 3D-scenen på Klubb, Stall og Taktikk viser fortsatt de fem oppdiktede spillerne fra før. Den kobles til den lagrede stallen når tråden for spillerfiguren er ferdig.
 
-## Spørsmål til deg
+## 8. Online liga (bygget)
 
-1. **Hastighet på kampen.** Ligakamper bør vel bare kunne ses i ekte tid, fordi alle ser samme kamp samtidig? Raskere avspilling kan da bare gjelde opptak og treningskamper.
-2. **Bytter.** Skal antall bytter være ubegrenset, slik det er nå, eller skal det være en grense, for eksempel 6 per kamp?
-3. **Keeperbytte.** Skal man kunne bytte keeper underveis? I dag går det ikke.
-4. **Slitasje.** Nå henter en spiller som spilte 12 poeng, og en som hvilte 35. Er det for hardt eller for snilt?
-5. **KI-bud.** KI-klubbene svarer på budet ditt med en gang. Er det bedre at de byr på slutten, slik at auksjonen blir mer spennende?
-6. **Straffer og dødballer.** Taktikksiden hadde roller for straffer og dødballer, men motoren har ingen dødballer ennå. Skal vi legge det til i motoren, eller droppe rollene?
-7. **Mentalitet.** Glideren for mentalitet er fjernet, fordi den ikke gjorde noe i motoren. Press, pasninger og tempo dekker det samme. Er det greit?
+- Du logger inn med en lenke på e-post og starter en klubb: navn, forkortelse, farge og type liga.
+- **Testliga:** ny runde hvert 10. minutt, hele sesongen på rundt tre timer. **Vanlig liga:** avspark kl. 19:00 mandag til fredag.
+- En liga har 10 klubber. Nye managere tar over en KI-plass fram til første avspark. KI-klubbene er alltid merket KI.
+- På avspark låses kampen på serveren: lag, taktikk og et hemmelig frø. Ingen kan se frøet, så ingen kan regne ut kampen på forhånd.
+- Alle som ser kampen, ser den samme kampen. Serveren sender bare hendelsene fram til nå. Bildet går 2,5 sekunder bak, så det aldri hakker.
+- Ordre (taktikk og bytter) lagres på serveren og gjelder fra neste 15 sekunder. Kampen regnes ut likt hver gang fra frøet og ordrene.
+- Kampen spilles uansett om du er pålogget. En klokke på serveren starter og avslutter runder hvert minutt.
+- Taktikk, laguttak, salg og bud sjekkes på serveren. Penger, aldring og opprykk regnes ut der.
+- Når sesongen er ferdig, flyttes klubbene til en ny liga i riktig divisjon.
+- Uten innlogging kan du fortsatt spille treningsligaen i nettleseren, som før.
+
+## Valgene vi har tatt
+
+Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
+
+1. **Hastighet på kampen.** Ligakamper ses bare i ekte tid, fordi alle ser samme kamp. Raskere avspilling gjelder opptak og treningskamper.
+2. **Bytter.** Ubegrensede, flygende bytter.
+3. **Keeperbytte.** Ikke mulig underveis i kampen.
+4. **Slitasje.** Beholdt: en spiller som spilte henter 12, en som hvilte henter 35.
+5. **KI-bud.** KI-klubbene svarer med en gang. Vi ser på bud mot slutten senere.
+6. **Straffer og dødballer.** Rollene er droppet til motoren har dødballer.
+7. **Mentalitet.** Fjernet. Press, pasninger og tempo dekker det samme.

@@ -26,7 +26,7 @@ export const TRAINING: TrainingOpponent[] = [
   { name: "Myrbakken SK", short: "MSK", color: "#8a4fff", level: 67, smart: true, label: "Vanskelig", note: "Høyt press, 1-1-2, svarer på endringene dine", tactics: { formation: "1-1-2", press: "high", style: "short", tempo: "fast", subAtEnergy: 55 } },
 ];
 
-function people(clubs: Club[]): Record<string, PersonInfo> {
+export function people(clubs: Club[]): Record<string, PersonInfo> {
   const out: Record<string, PersonInfo> = {};
   for (const c of clubs) for (const p of c.players) out[p.id] = { name: p.name, shirt: p.shirt, position: POS_TO_ENGINE[p.pos] };
   return out;
@@ -35,7 +35,7 @@ function people(clubs: Club[]): Record<string, PersonInfo> {
 const KEEPER_ACCENT = "#ff9b45";
 
 /** Picks a readable colour for the away side when the two clubs look alike. */
-function colours(home: string, away: string): Record<Side, string> {
+export function colours(home: string, away: string): Record<Side, string> {
   const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const [a, b] = [hex(home), hex(away)];
   const d = Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);

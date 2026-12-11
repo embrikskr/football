@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { MatchScreen } from "@/ui/match/MatchScreen";
+import { KampRoute } from "@/ui/match/KampRoute";
 
 export default function Page() {
   return (
     <Suspense fallback={null}>
-      <MatchScreen />
+      <KampRoute />
     </Suspense>
   );
 }

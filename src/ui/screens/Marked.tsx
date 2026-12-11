@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { Portrait } from "@/ui/kit/art";
-import { AiBadge, Coins, nf, Panel, SkillBadge, Sticker, tierOf } from "@/ui/kit/ui";
+import { AiBadge, Coins, Panel, SkillBadge, Sticker, tierOf } from "@/ui/kit/ui";
 import { incomeFor, valueFor, wageBill, wageFor } from "@/game/economy";
-import { club as clubOf, myClub } from "@/game/league";
-import { checkBid, committed as committedOf, minRaise, placeBid } from "@/game/market";
+import { myClub } from "@/game/league";
+import { checkBid, committed as committedOf, minRaise } from "@/game/market";
 import { POS_LABEL } from "@/game/players";
 import type { Auction, Pos, World } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
@@ -116,7 +116,7 @@ function AuctionCard({ a, world, onBid }: { a: Auction; world: World; onBid: (am
 }
 
 export function MarkedScreen() {
-  const { world, setWorld } = useWorld();
+  const { world, act } = useWorld();
   const [filter, setFilter] = useState<Pos | "alle">("alle");
   const [sort, setSort] = useState<"tid" | "ferdighet" | "pris">("tid");
   const [toast, setToast] = useState<string | null>(null);
@@ -193,12 +193,7 @@ export function MarkedScreen() {
               a={a}
               world={world}
               onBid={(amount) => {
-                const r = placeBid(world, a.id, amount);
-                if (!r.check.ok) return say(r.check.reason ?? "Budet ble ikke godtatt.");
-                setWorld(r.world);
-                const lead = r.world.auctions.find((x) => x.id === a.id)!;
-                if (r.outbid) say(`${clubOf(r.world, lead.leader!).name} (KI) svarte med ${nf.format(lead.bid)}.`);
-                else say(`Du leder med ${nf.format(amount)} for ${a.player.name}.`);
+                void act({ type: "bid", auctionId: a.id, amount }).then((r) => say(r.message));
               }}
             />
           ))}

@@ -11,6 +11,7 @@ import { dayLabel, roundDate } from "@/game/schedule";
 import { ROUNDS, type World } from "@/game/types";
 import { getSession } from "@/ui/match/session";
 import { useWorld } from "@/ui/state/world";
+import { kickoffLabel, untilLabel, useServerNow } from "@/ui/online/time";
 import "./liga.css";
 
 function LeagueTable({ rows }: { rows: TableRow[] }) {
@@ -96,7 +97,8 @@ function Scorers({ world }: { world: World }) {
 }
 
 export function LigaScreen() {
-  const { world, setWorld } = useWorld();
+  const { world, setWorld, online } = useWorld();
+  const now = useServerNow(online?.offset ?? 0);
   const [tab, setTab] = useState<"tabell" | "scorere">("tabell");
   const table = computeTable(world);
   const fx = myFixture(world);
@@ -108,7 +110,9 @@ export function LigaScreen() {
   const short = (id: string) => clubOf(world, id).short;
   const color = (id: string) => clubOf(world, id).color;
   const myPos = table.findIndex((r) => r.me) + 1;
-  const kickoff = fx ? `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00` : "";
+  const kickAt = online?.league.kickoffs[world.round];
+  const kickoff = online ? (kickAt ? kickoffLabel(kickAt) : "") : fx ? `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00` : "";
+  const onlineLive = !!kickAt && now >= kickAt;
 
   const simulate = () => {
     setWorld(finishRound(world));
@@ -119,7 +123,7 @@ export function LigaScreen() {
       <div className="page__head">
         <div>
           <span className="eyebrow">
-            Sesong {world.season} · {over ? "Ferdig" : `Runde ${world.round + 1} av ${ROUNDS}`} · Fast avspark 19:00
+            Sesong {world.season} · {over ? "Ferdig" : `Runde ${world.round + 1} av ${ROUNDS}`} · {online?.league.mode === "test" ? "Ny runde hvert 10. minutt" : "Fast avspark 19:00"}
           </span>
           <h1 className="display">Divisjon {world.division}</h1>
         </div>
@@ -138,7 +142,7 @@ export function LigaScreen() {
         >
           {tab === "tabell" ? <LeagueTable rows={table} /> : <Scorers world={world} />}
           <p className="muted small liga__foot">
-            <AiBadge /> KI-klubber fyller divisjonen når det er få managere. De kan ikke vinne pengepremier. I denne testversjonen er alle motstandere KI.
+            <AiBadge /> KI-klubber fyller divisjonen når det er få managere. De kan ikke vinne pengepremier. {online ? "Nye managere tar over KI-plasser før første avspark." : "Dette er treningsligaen i nettleseren, der alle motstandere er KI."}
           </p>
         </Panel>
 
@@ -150,9 +154,15 @@ export function LigaScreen() {
               <p className="muted small" style={{ textAlign: "center", margin: 0 }}>
                 {myPos <= 2 && world.division > 1 ? "Dere rykker opp!" : myPos >= 9 && world.division < 5 ? "Dere rykker ned." : "Dere blir i divisjonen."} Spillerne blir ett år eldre, unge blir bedre, eldre dabber av, og akademiet gir en ny spiller.
               </p>
-              <button className="btn btn--lime btn--s" onClick={() => setWorld(startNextSeason(world).world)}>
-                Start sesong {world.season + 1}
-              </button>
+              {online ? (
+                <p className="muted small" style={{ textAlign: "center", margin: 0 }}>
+                  Neste sesong starter av seg selv.
+                </p>
+              ) : (
+                <button className="btn btn--lime btn--s" onClick={() => setWorld(startNextSeason(world).world)}>
+                  Start sesong {world.season + 1}
+                </button>
+              )}
             </section>
           ) : (
             fx && (
@@ -168,11 +178,12 @@ export function LigaScreen() {
                 <b className="nextm__names">
                   {name(fx.home)} – {name(fx.away)}
                 </b>
+                {online && kickAt && <span className={`nextm__count${onlineLive ? " is-live" : ""}`}>{onlineLive ? "Direkte nå" : `Avspark om ${untilLabel(kickAt - now)}`}</span>}
                 <div className="nextm__btns">
-                  <Link href={liveLeague ? "/kamp" : "/kamp?modus=liga"} className="btn btn--lime btn--s">
-                    {liveLeague ? "Tilbake til kampen" : "Se kampen direkte"}
+                  <Link href={liveLeague && !online ? "/kamp" : "/kamp?modus=liga"} className="btn btn--lime btn--s">
+                    {online ? (onlineLive ? "Se kampen direkte" : "Gå til kampen") : liveLeague ? "Tilbake til kampen" : "Se kampen direkte"}
                   </Link>
-                  {!liveLeague && (
+                  {!liveLeague && !online && (
                     <button className="btn btn--ghost btn--s" onClick={simulate} title="Kampen spilles med lagret taktikk og forhåndsinstrukser">
                       Spill uten å se
                     </button>
@@ -181,7 +192,9 @@ export function LigaScreen() {
                     Taktikk
                   </Link>
                 </div>
-                <p className="muted small nextm__note">Testversjon: du starter runden selv. I det ferdige spillet starter den på avspark, uansett om du er pålogget.</p>
+                <p className="muted small nextm__note">
+                  {online ? "Kampen starter på avspark uansett om du er pålogget. Lagret taktikk og forhåndsinstrukser brukes." : "Treningsliga i nettleseren: du starter runden selv. Logg inn for å spille i en ekte liga med faste avspark."}
+                </p>
               </section>
             )
           )}

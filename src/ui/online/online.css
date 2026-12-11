@@ -1,0 +1,149 @@
+/* Sign-in, club creation and the online match. Calm graphite, one accent. */
+.login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 48px;
+}
+.login__card {
+  width: min(460px, 100%);
+}
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.login__form p {
+  margin: 0;
+}
+.login__crest {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+.login__err {
+  color: var(--neg);
+  font-size: 13px;
+}
+.login__foot {
+  margin-top: 14px;
+  max-width: 460px;
+  text-align: center;
+}
+.login .row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.input {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--accent);
+}
+.input--short {
+  width: 110px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.swatch.is-on {
+  border-color: var(--text);
+}
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mode {
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text);
+}
+.mode small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mode.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Online match: waiting room */
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 48px 24px;
+}
+.wait__clock {
+  font-family: var(--display);
+  font-size: 56px;
+  font-variant-numeric: tabular-nums;
+}
+.wait__teams {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-family: var(--display);
+  font-size: 22px;
+}
+.live__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.live__badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+@keyframes livePulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.wait .row {
+  display: flex;
+  gap: 10px;
+}

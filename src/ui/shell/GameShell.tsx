@@ -23,11 +23,13 @@ export function modeFor(path: string): SceneMode {
 
 function SceneLayer({ mode }: { mode: SceneMode }) {
   const g = useGame();
-  const { world } = useWorld();
+  const { world, online } = useWorld();
   const me = myClub(world);
   const fx = myFixture(world);
   const opp = fx ? clubOf(world, fx.side === "home" ? fx.away : fx.home) : null;
-  const scoreboard = opp ? (fx!.side === "home" ? `${me.short} – ${opp.short}  19:00` : `${opp.short} – ${me.short}  19:00`) : `${me.short}  sesong ${world.season}`;
+  const kickAt = online?.league.kickoffs[world.round];
+  const time = kickAt ? new Intl.DateTimeFormat("nb-NO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Oslo" }).format(kickAt) : "19:00";
+  const scoreboard = opp ? (fx!.side === "home" ? `${me.short} – ${opp.short}  ${time}` : `${opp.short} – ${me.short}  ${time}`) : `${me.short}  sesong ${world.season}`;
   return (
     <div className="scene-layer">
       <SceneHost

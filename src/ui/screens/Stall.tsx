@@ -4,9 +4,9 @@ import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { club } from "@/ui/mock/club";
 import { myClub } from "@/game/league";
-import { canList, listPlayer } from "@/game/market";
+import { canList } from "@/game/market";
 import { incomeFor, valueFor, wageFor } from "@/game/economy";
-import { POS_LABEL, setRole } from "@/game/players";
+import { POS_LABEL } from "@/game/players";
 import type { SquadPlayer as MockPlayer, SquadRole } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
 import { kits } from "@/ui/mock/content";
@@ -65,7 +65,7 @@ function Row({ p, selected, onSelect, onHover }: { p: MockPlayer; selected: bool
 
 export function StallScreen() {
   const g = useGame();
-  const { world, setWorld } = useWorld();
+  const { world, act } = useWorld();
   const me = myClub(world);
   const players = me.players;
   const income = incomeFor(world.division);
@@ -76,17 +76,12 @@ export function StallScreen() {
   const avg = Math.round(starters.reduce((s, x) => s + x.skill, 0) / Math.max(1, starters.length));
   const listed = world.auctions.some((a) => a.player.id === p.id);
   const move = (role: SquadRole) => {
-    const next = structuredClone(world);
-    const c = next.clubs.find((x) => x.id === next.myId)!;
-    c.players = setRole(c.players, p.id, role);
-    setWorld(next);
-    say(role === "start" ? `${p.name} starter neste kamp.` : role === "bench" ? `${p.name} er på benken.` : `${p.name} hviler som reserve.`);
+    void act({ type: "setRole", playerId: p.id, role }).then((r) => say(r.message));
   };
   const sell = () => {
     const ok = canList(world, p.id);
     if (!ok.ok) return say(ok.reason ?? "Kan ikke selges nå.");
-    setWorld(listPlayer(world, p.id));
-    say(`${p.name} er lagt ut på auksjon. Den avsluttes etter neste kampdag.`);
+    void act({ type: "listPlayer", playerId: p.id }).then((r) => say(r.message));
   };
   const say = (m: string) => {
     setToast(m);

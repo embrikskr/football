@@ -11,7 +11,7 @@ import { ROUNDS, type World } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
 import "./hub.css";
 
-function NextMatch({ now, world }: { now: Date | null; world: World }) {
+function NextMatch({ now, world, kickAt }: { now: Date | null; world: World; kickAt?: number }) {
   const fx = myFixture(world);
   const me = myClub(world);
   if (!fx || world.round >= ROUNDS) {
@@ -28,9 +28,10 @@ function NextMatch({ now, world }: { now: Date | null; world: World }) {
     );
   }
   const opp = clubOf(world, fx.side === "home" ? fx.away : fx.home);
-  const at = roundDate(world.seasonStart, world.round);
-  at.setHours(19, 0, 0, 0);
+  const at = kickAt ? new Date(kickAt) : roundDate(world.seasonStart, world.round);
+  if (!kickAt) at.setHours(19, 0, 0, 0);
   const left = now ? at.getTime() - now.getTime() : 0;
+  const live = !!kickAt && left <= 0;
   return (
     <Link href="/kamp?modus=liga" className="hcard hcard--next">
       <div className="hcard__top">
@@ -43,10 +44,10 @@ function NextMatch({ now, world }: { now: Date | null; world: World }) {
         <span>{fx.side === "home" ? opp.name : me.name}</span>
       </div>
       <div className="next__clock" suppressHydrationWarning>
-        {now && left > 0 ? countdown(left) : "Klar"}
+        {now && left > 0 ? countdown(left) : live ? "Direkte nå" : "Klar"}
       </div>
       <div className="hcard__foot">
-        <span className="ok-dot" /> {tacticSummary(me.tactics)} · trykk for å spille nå
+        <span className="ok-dot" /> {tacticSummary(me.tactics)} · {kickAt ? (live ? "trykk for å se kampen" : "starter av seg selv på avspark") : "trykk for å spille nå"}
       </div>
     </Link>
   );
@@ -149,8 +150,10 @@ function Pass() {
 
 export function HubScreen() {
   const now = useNow();
-  const { world } = useWorld();
+  const { world, online } = useWorld();
   const me = myClub(world);
+  const kickAt = online?.league.kickoffs[world.round];
+  const serverNow = now && online ? new Date(now.getTime() + online.offset) : now;
   return (
     <main className="hub">
       <header className="hub__intro">
@@ -171,7 +174,7 @@ export function HubScreen() {
       </div>
 
       <section className="hub__cards">
-        <NextMatch now={now} world={world} />
+        <NextMatch now={serverNow} world={world} kickAt={kickAt} />
         <LastMatch world={world} />
         <TableSpot world={world} />
         <Cup now={now} />

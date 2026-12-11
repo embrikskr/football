@@ -342,3 +342,11 @@
 a.fx__res:hover {
   outline: 1px solid var(--line-2);
 }
+.nextm__count {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--muted);
+}
+.nextm__count.is-live {
+  color: var(--accent);
+}

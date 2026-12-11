@@ -759,3 +759,22 @@ select.select option {
 svg.portrait {
   filter: saturate(0.2) brightness(0.95);
 }
+.netchip {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.netchip:hover {
+  background: var(--surface-3);
+}
+.netchip.is-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}

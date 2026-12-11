@@ -14,9 +14,11 @@ import { getSession, isOver, result, sync } from "./session";
  * result when the final whistle goes, and shows a small live score.
  */
 export function LiveRunner() {
-  const { world, setWorld } = useWorld();
+  const { world, setWorld, online } = useWorld();
   const worldRef = useRef(world);
   worldRef.current = world;
+  const onlineRef = useRef(!!online);
+  onlineRef.current = !!online;
   const path = usePathname();
   const [, tick] = useState(0);
 
@@ -28,7 +30,7 @@ export function LiveRunner() {
       if (!s.applied && isOver(s, t)) {
         s.applied = true;
         const w = worldRef.current;
-        if (s.kind === "liga" && w.round === s.round) {
+        if (s.kind === "liga" && w.round === s.round && !onlineRef.current) {
           setWorld(finishRound(w, [{ input: s.input, result: result(s) }, ...s.others]));
         } else if (s.kind === "trening") {
           setWorld({ ...w, trainingPlayed: w.trainingPlayed + 1 });
