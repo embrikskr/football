@@ -297,6 +297,14 @@ let faceNormal = null; // (i) => [nx, ny, nz] blended towards the fitted face su
     const l = Math.hypot(dzdx, dzdy, 1);
     fn.set([-dzdx / l, -dzdy / l, 1 / l], i * 3);
   }
+  // Paint the face from its new, smooth shape: the old creases would make painted lines wobble.
+  for (let i = 0; i < n; i++) {
+    const m = mask[i];
+    if (!m) continue;
+    rest[i * 3] += m * (pos[i * 3] - rest[i * 3]);
+    rest[i * 3 + 1] += m * (pos[i * 3 + 1] - yOff - rest[i * 3 + 1]);
+    rest[i * 3 + 2] += m * (pos[i * 3 + 2] - rest[i * 3 + 2]);
+  }
   faceNormal = (i, nrm) => {
     const m = mask[i];
     if (!m) return nrm;
