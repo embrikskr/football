@@ -202,15 +202,14 @@ vec3 faceColor(float x, float h, float z) {
     if (er < ${n3(f.eyeR)}) {
       kitRough = 0.25;
       vec2 pc = e - vec2(${n3(-f.pupilIn)}, ${n3(-f.pupilDown)});
-      // Highlight dot, dark iris, white of the eye.
-      if (length(pc - vec2(${n3(f.pupilR * 0.35)}, ${n3(f.pupilR * 0.4)})) < ${n3(f.pupilR * 0.3)}) return vec3(1.0);
-      return length(pc) < ${n3(f.pupilR)} ? vec3(0.06, 0.045, 0.04) : ${f.sclera ? "vec3(0.97)" : "kSkin"};
+      if (${f.highlight ? 1 : 0} == 1 && length(pc - vec2(${n3(f.pupilR * 0.35)}, ${n3(f.pupilR * 0.4)})) < ${n3(f.pupilR * 0.3)}) return vec3(1.0);
+      return length(pc) < ${n3(f.pupilR)} ? vec3(0.05, 0.04, 0.04) : ${f.sclera ? "vec3(0.96)" : "kSkin"};
     }
     float bx = ax - ${n3(f.browX)};
     float bh = h - ${n3(f.browH)} + ${n3(f.browArch)} * bx * bx / ${n3(f.browHalf * f.browHalf)};
     if (abs(bx) < ${n3(f.browHalf)} && abs(bh) < ${n3(f.browThick)}) { kitRough = 0.9; return kBrow; }
     float mh = h - ${n3(f.mouthH)} - ${n3(f.mouthCurve)} * (x * x) / ${n3(f.mouthHalf * f.mouthHalf)};
-    if (ax < ${n3(f.mouthHalf)} && abs(mh) < ${n3(f.mouthThick)}) return vec3(0.32, 0.12, 0.1) * ${n3(f.mouthShade)} + kSkin * 0.25;
+    if (ax < ${n3(f.mouthHalf)} && abs(mh) < ${n3(f.mouthThick)}) return kSkin * ${n3(f.mouthShade)};
   }
   return kSkin;
 }
