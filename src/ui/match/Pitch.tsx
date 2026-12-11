@@ -21,7 +21,9 @@ const Y1 = 534;
 const px = (x: number) => X0 + x * (X1 - X0);
 const py = (y: number) => Y0 + y * (Y1 - Y0);
 
-const KEEPER = { home: "#ff9b45", away: "#c7cdd4" } as const;
+/** The manager's keeper wears the accent; the other keeper a neutral grey. */
+const KEEPER_MINE = "#ff9b45";
+const KEEPER_OTHER = "#8b939c";
 
 function textOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
@@ -106,7 +108,7 @@ export function Pitch({ source, ids, mySide, goalLabel }: { source: React.RefObj
       <ellipse ref={shadow} rx="7" ry="3" className="pitch__ballshadow" />
       {(["home", "away"] as const).map((side) =>
         ids[side].map((id, i) => {
-          const fill = i === 0 ? KEEPER[side] : colors[side];
+          const fill = i === 0 ? (side === (mySide ?? "home") ? KEEPER_MINE : KEEPER_OTHER) : colors[side];
           return (
             <g
               key={id}
