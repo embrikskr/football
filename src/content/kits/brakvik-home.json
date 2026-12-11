@@ -1,0 +1,6 @@
+{
+  "id": "brakvik-home",
+  "name": "Brakvik hjemmedrakt",
+  "outfield": { "shirt": "#1f6feb", "trim": "#c6f432", "shorts": "#0d1b3d", "socks": "#1f6feb", "boots": "#111318" },
+  "keeper": { "shirt": "#ff7a1a", "trim": "#111318", "shorts": "#111318", "socks": "#ff7a1a", "boots": "#111318", "gloves": "#c6f432" }
+}
