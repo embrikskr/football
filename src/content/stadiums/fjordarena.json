@@ -2,10 +2,10 @@
   "id": "fjordarena",
   "name": "Fjordarena",
   "capacity": 1200,
-  "pitch": { "light": "#3f8f3a", "dark": "#367d32", "lines": "#e8f2e4" },
-  "boards": ["#c6f432", "#1f6feb", "#ff5a3c", "#f2f5ff"],
-  "stand": { "concrete": "#4a5470", "roof": "#2a3248", "steel": "#8b93a7" },
-  "crowd": ["#1f6feb", "#1f6feb", "#c6f432", "#f2f5ff", "#0d1b3d", "#ff5a3c", "#2b3550"],
-  "floodlight": "#fff6d8",
-  "sky": { "top": "#0a1230", "middle": "#2a3a78", "horizon": "#e88a6a" }
+  "pitch": { "light": "#3d6f42", "dark": "#36643b", "lines": "#e6ece6" },
+  "boards": ["#1b1e25", "#20242c"],
+  "stand": { "concrete": "#3a3f4a", "roof": "#22262e", "steel": "#6f7682" },
+  "crowd": ["#2d333d", "#3a414c", "#4a525e", "#262a31", "#5b6370", "#343a44"],
+  "floodlight": "#fff6e6",
+  "sky": { "top": "#0b0e14", "middle": "#1a2230", "horizon": "#465062" }
 }

@@ -2,8 +2,7 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Html } from "@react-three/drei";
-import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
-import { BlendFunction } from "postprocessing";
+import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Vector3 } from "three";
 import { Footballer } from "./Footballer";
@@ -24,11 +23,11 @@ interface Shot {
 }
 
 const SHOTS: Record<SceneMode, Shot> = {
-  hub: { pos: [0, 1.5, 9.4], target: [0, 1.95, 0], shift: -0.7, sway: 0.3 },
+  hub: { pos: [0, 1.6, 10.4], target: [0, 1.2, 0], shift: 0, sway: 0.18 },
   stall: { pos: [0, 1.35, 4.1], target: [0, 1.05, 0], shift: -0.05, sway: 0.12 },
   taktikk: { pos: [0, 23, 10], target: [0, 0, -1.6], shift: -0.5, sway: 0.15 },
   pass: { pos: [0, 0.9, 6.2], target: [0, 0.55, 0], shift: 0, sway: 0.15 },
-  wide: { pos: [0, 5.2, 15], target: [0, 4.2, -20], shift: 0, sway: 0.6 },
+  wide: { pos: [0, 5.2, 15], target: [0, 4.2, -20], shift: 0, sway: 0.3 },
 };
 
 /** Team-photo spots: keeper in the middle, slightly back; outfielders in an arc. */
@@ -93,13 +92,13 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
 
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.5, 8.4], fov: 34, near: 0.1, far: 700 }} gl={{ antialias: true }}>
-      <fog attach="fog" args={[stadium.sky.middle, 60, 260]} />
-      <hemisphereLight args={["#a9b8ff", "#24402a", 0.7]} />
+      <fog attach="fog" args={[stadium.sky.middle, 40, 190]} />
+      <hemisphereLight args={["#c4cbd8", "#2a3a2c", 0.7]} />
       <ambientLight intensity={0.18} />
       <directionalLight
         position={[-7, 12, 10]}
         intensity={2.4}
-        color="#ffe9cf"
+        color="#fff2e2"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-12}
@@ -108,8 +107,8 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
         shadow-camera-bottom={-12}
         shadow-bias={-0.0004}
       />
-      <directionalLight position={[8, 9, -14]} intensity={2.2} color="#a9c3ff" />
-      <directionalLight position={[-10, 5, -12]} intensity={0.9} color="#ff9e7a" />
+      <directionalLight position={[8, 9, -14]} intensity={1.6} color="#cdd6e6" />
+      <directionalLight position={[-10, 5, -12]} intensity={0.5} color="#ffd9bf" />
       <directionalLight position={[0, 14, 25]} intensity={0.7} color="#c9d4ff" />
 
       <Sky sky={stadium.sky} />
@@ -131,7 +130,7 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
           rot = s.rot;
         }
         const k = mode === "pass" && previewKitId ? kits[previewKitId] ?? kit : kit;
-        const showTag = mode === "hub" || mode === "taktikk";
+        const showTag = mode === "taktikk" || (mode === "hub" && hoveredId === p.id);
         return (
           <group key={p.id}>
             <Footballer
@@ -173,9 +172,8 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
       <ContactShadows position={[0, 0.012, 0]} opacity={0.6} scale={14} blur={2.2} far={3} />
       <CameraRig mode={mode} />
       <EffectComposer multisampling={4}>
-        <Bloom intensity={0.9} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur />
-        <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.35} />
-        <Vignette offset={0.25} darkness={0.55} />
+        <Bloom intensity={0.35} luminanceThreshold={0.9} luminanceSmoothing={0.2} mipmapBlur />
+        <Vignette offset={0.3} darkness={0.45} />
       </EffectComposer>
     </Canvas>
   );

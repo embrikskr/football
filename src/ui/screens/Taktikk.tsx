@@ -23,12 +23,12 @@ const FORMATION_NOTE: Record<Formation, string> = {
 function MiniPitch({ f }: { f: Formation }) {
   return (
     <svg viewBox="0 0 60 80" width="56" height="74" aria-hidden>
-      <rect x="2" y="2" width="56" height="76" rx="5" fill="#2f7a31" stroke="rgba(255,255,255,.5)" strokeWidth="1.5" />
-      <path d="M2 40 H58" stroke="rgba(255,255,255,.4)" />
-      <circle cx="30" cy="40" r="7" fill="none" stroke="rgba(255,255,255,.4)" />
-      <circle cx="30" cy="72" r="3.6" fill="#ff7a1a" stroke="#0b1230" strokeWidth="1" />
+      <rect x="2" y="2" width="56" height="76" rx="5" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.25)" strokeWidth="1" />
+      <path d="M2 40 H58" stroke="rgba(255,255,255,.18)" />
+      <circle cx="30" cy="40" r="7" fill="none" stroke="rgba(255,255,255,.18)" />
+      <circle cx="30" cy="72" r="3.2" fill="rgba(255,255,255,.45)" />
       {FORMATION_SPOTS[f].map(([x, z], i) => (
-        <circle key={i} cx={30 + x * 6.2} cy={66 + z * 7.3} r="3.6" fill="#c6f432" stroke="#0b1230" strokeWidth="1" />
+        <circle key={i} cx={30 + x * 6.2} cy={66 + z * 7.3} r="3.2" fill="currentColor" />
       ))}
     </svg>
   );

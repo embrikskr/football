@@ -79,7 +79,7 @@ export function ProfilScreen() {
             <div className="members">
               {members.map((m) => (
                 <div key={m.name} className="member">
-                  <span className="member__av" style={{ background: m.color }}>
+                  <span className="member__av">
                     {m.name[0]}
                     <i className={m.online ? "on" : ""} />
                   </span>

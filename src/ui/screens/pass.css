@@ -8,15 +8,13 @@
 .pass__info {
   overflow: hidden;
   isolation: isolate;
-  background:
-    radial-gradient(100% 80% at 100% 0%, rgba(198, 244, 50, 0.25), transparent 60%),
-    linear-gradient(160deg, rgba(24, 33, 78, 0.92), rgba(10, 15, 42, 0.94));
+  background: var(--surface);
 }
 .pass__info .tex-halftone {
   z-index: -1;
 }
 .pass__title {
-  font-size: 72px;
+  font-size: 45px;
   margin: 12px 0 4px;
 }
 .pass__info > .muted {
@@ -35,19 +33,16 @@
   width: 78px;
   height: 78px;
   border-radius: 20px;
-  background: var(--lime);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
-  transform: rotate(-4deg);
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--ink);
+  box-shadow: none;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  text-transform: uppercase;
+  font-weight: 600;
   line-height: 0.85;
 }
 .pass__lvl b {
-  font-size: 46px;
+  font-size: 29px;
 }
 .pass__lvl small {
   font-size: 13px;
@@ -64,7 +59,7 @@
   background: rgba(0, 0, 0, 0.35);
 }
 .xpbar--dark span {
-  background: linear-gradient(90deg, var(--lime), #e8ffb0);
+  background: var(--accent);
 }
 .pass__buy {
   display: flex;
@@ -85,7 +80,7 @@
   text-align: center;
   padding: 10px 16px;
   border-radius: 14px;
-  background: rgba(11, 18, 48, 0.55);
+  background: var(--surface-2);
   backdrop-filter: blur(6px);
 }
 .pass__quests .panel__title {
@@ -104,11 +99,10 @@
   width: 50px;
   height: 34px;
   border-radius: 9px;
-  background: rgba(198, 244, 50, 0.16);
-  color: var(--lime);
+  background: rgba(255, 255, 255, 0.064);
+  color: var(--text);
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 17px;
 }
 .quest__body {
@@ -137,8 +131,8 @@
   color: var(--muted);
 }
 .quest.is-done .quest__xp {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .track-wrap {
@@ -160,26 +154,21 @@
   justify-content: center;
   gap: 4px;
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
   height: 120px;
   width: 34px;
   border-radius: 10px;
-  background: rgba(11, 18, 48, 0.7);
-  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  text-transform: uppercase;
+  font-weight: 600;
   font-size: 15px;
-  letter-spacing: 0.06em;
 }
 .track__label--premium {
-  background: linear-gradient(180deg, #f5b81c, #ffe58a);
+  background: var(--surface);
   color: var(--ink);
-  border-color: #fff3c4;
+  
 }
 .track__label svg {
-  transform: rotate(90deg);
 }
 .track {
   display: flex;
@@ -205,20 +194,19 @@
   width: 40px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(11, 18, 48, 0.75);
-  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 19px;
 }
 .tier.is-unlocked .tier__num {
-  background: var(--lime);
-  color: var(--ink);
-  border-color: var(--lime);
+  background: var(--surface-3);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 .tier.is-current .tier__num {
-  background: #fff;
+  background: var(--text);
   color: var(--ink);
   box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25), 0 0 20px rgba(255, 255, 255, 0.6);
 }
@@ -233,19 +221,17 @@
   padding: 8px 8px 10px;
   overflow: hidden;
   text-align: center;
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(180deg, rgba(30, 40, 90, 0.92), rgba(12, 18, 46, 0.95));
-  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4), border-color 0.18s;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--surface);
+  transition: transform 0.18s ease, border-color 0.18s;
 }
 button.reward:hover {
-  transform: translateY(-4px) rotate(-1deg);
+  transform: translateY(-1px);
   border-color: rgba(255, 255, 255, 0.5);
 }
 .reward--premium {
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(255, 213, 74, 0.35), transparent 70%),
-    linear-gradient(180deg, rgba(58, 40, 110, 0.95), rgba(22, 14, 52, 0.95));
-  border-color: rgba(255, 213, 74, 0.45);
+  background: var(--surface);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 .reward--empty {
   background: rgba(255, 255, 255, 0.03);
@@ -254,7 +240,7 @@ button.reward:hover {
 .reward__glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 40%, var(--rc), transparent 60%);
+  background: none;
   opacity: 0.3;
   pointer-events: none;
 }
@@ -271,9 +257,7 @@ button.reward:hover {
 .reward__name {
   position: relative;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  text-transform: uppercase;
+  font-weight: 600;
   font-size: 15px;
   line-height: 1;
 }
@@ -281,8 +265,6 @@ button.reward:hover {
   position: relative;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -298,24 +280,22 @@ button.reward:hover {
   border-radius: 50%;
 }
 .reward__got {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .reward__lock {
   background: rgba(0, 0, 0, 0.5);
-  color: var(--gold);
+  color: var(--muted);
 }
 .reward.is-preview {
-  border-color: var(--lime);
-  box-shadow: 0 0 0 3px rgba(198, 244, 50, 0.35);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
 }
 .xp-art {
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  font-size: 34px;
-  color: var(--gold);
-  -webkit-text-stroke: 2px var(--ink);
+  font-weight: 600;
+  font-size: 21px;
+  color: var(--muted);
   paint-order: stroke fill;
 }
 .tier--more {

@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-export function Sticker({ children, tone = "white", tilt = -2, className = "" }: { children: ReactNode; tone?: "white" | "lime" | "ink" | "coral" | "gold"; tilt?: number; className?: string }) {
+/** Small quiet label. `tilt` is accepted for older call sites and ignored. */
+export function Sticker({ children, tone = "white", className = "" }: { children: ReactNode; tone?: "white" | "lime" | "ink" | "coral" | "gold"; tilt?: number; className?: string }) {
   return (
-    <span className={`sticker sticker--${tone} ${className}`} style={{ transform: `rotate(${tilt}deg)` }}>
+    <span className={`sticker sticker--${tone} ${className}`}>
       {children}
     </span>
   );

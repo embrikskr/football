@@ -6,7 +6,7 @@ import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasText
 import type { Stadium as StadiumData } from "@/ui/mock/content";
 
 /**
- * Painted dusk sky with a northern-lights band. All procedural, no textures.
+ * Quiet dusk gradient with a faint glow and a few stars. All procedural, no textures.
  */
 export function Sky({ sky }: { sky: StadiumData["sky"] }) {
   const mat = useMemo(
@@ -43,23 +43,11 @@ export function Sky({ sky }: { sky: StadiumData["sky"] }) {
             // Warm glow low behind the stand, slightly left
             float az = atan(vDir.x, -vDir.z);
             float glow = exp(-pow((az + 0.35) * 1.6, 2.0)) * exp(-max(h, 0.0) * 7.0);
-            col += vec3(1.0, 0.55, 0.35) * glow * 0.55;
-            // Northern lights: a few wavy ribbons
-            float a = 0.0;
-            for (int i = 0; i < 3; i++) {
-              float fi = float(i);
-              float wave = 0.19 + fi * 0.06 + 0.05 * sin(az * (3.0 + fi) + uTime * 0.12 + fi * 2.0) + 0.03 * noise(vec2(az * 6.0, uTime * 0.05 + fi));
-              float band = exp(-pow((h - wave) * (22.0 - fi * 4.0), 2.0));
-              float streak = 0.55 + 0.45 * noise(vec2(az * 40.0 + fi * 13.0, uTime * 0.2));
-              a += band * streak * (0.7 - fi * 0.18);
-            }
-            a *= smoothstep(-1.4, -0.2, az) * smoothstep(1.6, 0.4, az);
-            vec3 aurora = mix(vec3(0.15, 0.95, 0.65), vec3(0.45, 0.4, 1.0), smoothstep(0.3, 0.5, h));
-            col += aurora * a * 0.6;
+            col += vec3(1.0, 0.85, 0.7) * glow * 0.12;
             // Stars, only high up
             vec2 sp = vec2(az * 120.0, h * 120.0);
             float star = step(0.995, hash(floor(sp))) * smoothstep(0.25, 0.6, h);
-            col += vec3(star) * 0.8;
+            col += vec3(star) * 0.35;
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -92,7 +80,7 @@ function flakeTexture() {
 }
 
 /** Light snowfall in front of the stand. */
-export function Snow({ count = 1400 }: { count?: number }) {
+export function Snow({ count = 260 }: { count?: number }) {
   const ref = useRef<Points>(null);
   const tex = useMemo(() => (typeof document === "undefined" ? null : flakeTexture()), []);
   const { geo, speeds } = useMemo(() => {
@@ -130,7 +118,7 @@ export function Snow({ count = 1400 }: { count?: number }) {
   if (!tex) return null;
   return (
     <points ref={ref} geometry={geo} frustumCulled={false}>
-      <pointsMaterial map={tex} size={0.09} sizeAttenuation transparent depthWrite={false} opacity={0.85} blending={AdditiveBlending} color="#e8eeff" />
+      <pointsMaterial map={tex} size={0.09} sizeAttenuation transparent depthWrite={false} opacity={0.35} blending={AdditiveBlending} color="#e8eeff" />
     </points>
   );
 }

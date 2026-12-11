@@ -10,11 +10,11 @@
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
-  background: rgba(11, 18, 48, 0.6);
-  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
 }
 .zone--up svg {
-  color: var(--lime);
+  color: var(--text);
 }
 .zone--down svg {
   color: var(--coral);
@@ -34,8 +34,6 @@
 .ltable th {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--muted);
   padding: 0 8px 4px;
   text-align: center;
@@ -62,13 +60,13 @@
   box-shadow: inset 4px 0 0 var(--coral);
 }
 .ltable tr.is-me td {
-  background: linear-gradient(90deg, rgba(198, 244, 50, 0.26), rgba(198, 244, 50, 0.08));
+  background: var(--surface-3);
 }
 .ltable tr:hover td {
   background: rgba(255, 255, 255, 0.09);
 }
 .ltable tr.is-me:hover td {
-  background: rgba(198, 244, 50, 0.3);
+  background: rgba(255, 255, 255, 0.12);
 }
 .pos {
   display: inline-grid;
@@ -78,16 +76,16 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.1);
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 17px;
 }
 .is-up .pos {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .is-down .pos {
-  background: var(--coral);
+  background: var(--surface-3);
+  color: var(--neg);
 }
 .clubcell {
   display: flex;
@@ -98,11 +96,11 @@
   filter: none;
 }
 .pos-gd {
-  color: var(--lime);
+  color: var(--text);
   font-weight: 700;
 }
 .neg-gd {
-  color: #ff9a85;
+  color: var(--neg);
   font-weight: 700;
 }
 .form {
@@ -117,22 +115,23 @@
   border-radius: 6px;
   font-style: normal;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .f-V {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .f-U {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--surface-2);
+  color: var(--muted);
 }
 .f-T {
-  background: var(--coral);
+  background: var(--surface-3);
+  color: var(--neg);
 }
 .pts {
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 22px;
 }
 .liga__foot {
@@ -157,7 +156,7 @@
   background: rgba(255, 255, 255, 0.05);
 }
 .scorers li.is-me {
-  background: rgba(198, 244, 50, 0.16);
+  background: rgba(255, 255, 255, 0.064);
 }
 .scorers span:nth-child(2) {
   flex: 1;
@@ -170,8 +169,7 @@
 }
 .goals {
   font-family: var(--display);
-  font-style: italic;
-  font-size: 30px;
+  font-size: 19px;
 }
 .liga__side {
   display: flex;
@@ -188,7 +186,7 @@
   isolation: isolate;
   border-radius: var(--r-l);
   padding: 18px 20px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: var(--shadow);
 }
 .nextm .tex-rays,
@@ -200,7 +198,7 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  background: linear-gradient(135deg, #2369f0, #0f2b86);
+  background: var(--surface);
 }
 .nextm__teams {
   display: flex;
@@ -208,22 +206,13 @@
   gap: 18px;
 }
 .nextm__vs {
-  font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  font-size: 30px;
-  background: var(--lime);
-  color: var(--ink);
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 2.5px solid var(--ink);
-  transform: rotate(-8deg);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--faint);
 }
 .nextm__names {
   font-family: var(--display);
-  font-style: italic;
   font-size: 24px;
-  text-transform: uppercase;
 }
 .live {
   display: grid;
@@ -238,7 +227,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 13px;
   color: var(--coral);
   grid-row: span 2;
@@ -255,7 +244,6 @@
   flex-direction: column;
   align-items: center;
   font-family: var(--display);
-  font-style: italic;
   font-size: 18px;
   gap: 2px;
 }
@@ -278,7 +266,7 @@
   color: var(--muted);
 }
 .fx__round {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 12px;
   color: var(--muted);
 }
@@ -294,16 +282,16 @@
   padding: 3px 8px;
   border-radius: 8px;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 17px;
 }
 .fx__res.w {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .fx__res.l {
-  background: var(--coral);
+  background: var(--surface-3);
+  color: var(--neg);
 }
 .fx__res.d {
   background: rgba(255, 255, 255, 0.2);
@@ -317,7 +305,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: linear-gradient(120deg, #e8452c, #9b1b3a);
+  background: var(--surface);
 }
 .cupbox > div {
   flex: 1;

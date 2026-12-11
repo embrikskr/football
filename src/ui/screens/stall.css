@@ -36,26 +36,25 @@
   padding: 6px 8px;
   border-radius: 14px;
   text-align: left;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 .srow:hover {
   background: rgba(255, 255, 255, 0.07);
 }
 .srow.is-sel {
-  background: linear-gradient(90deg, rgba(198, 244, 50, 0.2), rgba(198, 244, 50, 0.04));
-  border-color: rgba(198, 244, 50, 0.6);
+  background: var(--surface-3);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .srow__num {
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 22px;
   color: var(--muted);
   text-align: center;
 }
 .srow.is-sel .srow__num {
-  color: var(--lime);
+  color: var(--text);
 }
 .srow__name b {
   display: flex;
@@ -73,11 +72,11 @@
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
   font-style: normal;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 600;
 }
 .srow__form small {
   display: block;
@@ -109,7 +108,7 @@
 .wagebar__track span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--lime), var(--gold));
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .stall__hero {
@@ -122,12 +121,10 @@
   right: 4%;
   top: 6%;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
-  font-size: 260px;
+  font-weight: 600;
+  font-size: 161px;
   line-height: 0.8;
   color: transparent;
-  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.22);
 }
 
 .pd__head {
@@ -143,7 +140,7 @@
   margin-bottom: 12px;
 }
 .pd__name {
-  font-size: 50px;
+  font-size: 31px;
   margin-bottom: 4px;
 }
 .pd__head .muted {
@@ -185,19 +182,19 @@
   height: 32px;
   border-radius: 9px;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 19px;
 }
 .grade--hi {
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .grade--mid {
   background: rgba(255, 255, 255, 0.16);
 }
 .grade--lo {
-  background: var(--coral);
+  background: var(--surface-3);
+  color: var(--neg);
 }
 .pd__money {
   display: grid;
@@ -217,18 +214,15 @@
 .pd__money small {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .pd__money b {
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 900;
+  font-weight: 600;
 }
 .note--warn {
-  background: rgba(255, 90, 60, 0.12);
-  border-color: rgba(255, 90, 60, 0.45);
+  background: rgba(240, 100, 90, 0.12);
+  border-color: rgba(240, 100, 90, 0.45);
   margin-bottom: 14px;
 }
 .note--warn svg {
@@ -248,7 +242,7 @@
     grid-template-columns: 420px 1fr 380px;
   }
   .stall__bignum {
-    font-size: 180px;
+    font-size: 112px;
   }
 }
 @media (max-width: 1000px) {

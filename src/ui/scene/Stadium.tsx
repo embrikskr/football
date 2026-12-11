@@ -193,14 +193,14 @@ function Boards({ colors, clubName }: { colors: string[]; clubName: string }) {
   const tex = useMemo(
     () =>
       canvasTex(2048, 96, (g) => {
-        const words = [clubName.toUpperCase(), "FEMMERFOTBALL", "FJORDARENA", "MØRKETID"];
+        const words = [clubName, "Femmer", "Fjordarena", "Femmer"];
         const w = 2048 / words.length;
         words.forEach((word, i) => {
           const bg = colors[i % colors.length] ?? "#ffffff";
           g.fillStyle = bg;
           g.fillRect(i * w, 0, w, 96);
-          g.fillStyle = bg === "#c6f432" || bg === "#f2f5ff" ? "#0b1230" : "#ffffff";
-          g.font = "italic 900 58px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+          g.fillStyle = "rgba(242,243,245,0.72)";
+          g.font = "600 44px 'Space Grotesk', 'Helvetica Neue', sans-serif";
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.fillText(word, i * w + w / 2, 52, w - 40);
@@ -215,7 +215,7 @@ function Boards({ colors, clubName }: { colors: string[]; clubName: string }) {
       {Array.from({ length: count }, (_, i) => (
         <mesh key={i} position={[(i - (count - 1) / 2) * w, 0, 0]}>
           <boxGeometry args={[w - 0.08, 1, 0.14]} />
-          <meshStandardMaterial map={tex ?? undefined} emissiveMap={tex ?? undefined} emissive="#ffffff" emissiveIntensity={0.55} roughness={0.5} />
+          <meshStandardMaterial map={tex ?? undefined} emissiveMap={tex ?? undefined} emissive="#ffffff" emissiveIntensity={0.25} roughness={0.6} />
         </mesh>
       ))}
     </group>
@@ -226,13 +226,10 @@ function Scoreboard({ text }: { text: string }) {
   const tex = useMemo(
     () =>
       canvasTex(512, 160, (g) => {
-        g.fillStyle = "#070b1c";
+        g.fillStyle = "#0d0f13";
         g.fillRect(0, 0, 512, 160);
-        g.strokeStyle = "#c6f432";
-        g.lineWidth = 6;
-        g.strokeRect(6, 6, 500, 148);
-        g.fillStyle = "#c6f432";
-        g.font = "italic 900 74px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+        g.fillStyle = "rgba(242,243,245,0.85)";
+        g.font = "500 64px 'Space Grotesk', 'Helvetica Neue', sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillText(text, 256, 84);
@@ -243,7 +240,7 @@ function Scoreboard({ text }: { text: string }) {
     <group position={[0, 12.6, -37]}>
       <mesh>
         <boxGeometry args={[7.4, 2.5, 0.4]} />
-        <meshStandardMaterial color="#1a2033" />
+        <meshStandardMaterial color="#1b1e25" />
       </mesh>
       <mesh position={[0, 0, 0.21]}>
         <planeGeometry args={[7, 2.15]} />
@@ -252,57 +249,9 @@ function Scoreboard({ text }: { text: string }) {
       {[-2.5, 2.5].map((x) => (
         <mesh key={x} position={[x, -2.2, -0.2]}>
           <boxGeometry args={[0.2, 2.2, 0.2]} />
-          <meshStandardMaterial color="#59607a" />
+          <meshStandardMaterial color="#4a505b" />
         </mesh>
       ))}
-    </group>
-  );
-}
-
-function StringLights({ y, z, width }: { y: number; z: number; width: number }) {
-  const ref = useRef<InstancedMesh>(null);
-  const n = 72;
-  useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
-    const colors = ["#fff1b8", "#c6f432", "#7dd3fc", "#fca5a5"];
-    const o = new Object3D();
-    const c = new Color();
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const x = -width / 2 + t * width;
-      const sag = Math.sin(((t * 8) % 1) * Math.PI) * 0.35;
-      o.position.set(x, y - sag, z);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-      m.setColorAt(i, c.set(colors[i % colors.length] ?? "#ffffff").multiplyScalar(3));
-    }
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [y, z, width]);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, n]} frustumCulled={false}>
-      <sphereGeometry args={[0.09, 8, 8]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
-  );
-}
-
-function Flag({ x, y, z, color, phase }: { x: number; y: number; z: number; color: string; phase: number }) {
-  const ref = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = Math.sin(clock.elapsedTime * 2 + phase) * 0.3;
-  });
-  return (
-    <group position={[x, y, z]}>
-      <mesh position={[0, 1.2, 0]}>
-        <cylinderGeometry args={[0.04, 0.04, 2.4, 6]} />
-        <meshStandardMaterial color="#c9ced9" metalness={0.5} />
-      </mesh>
-      <mesh ref={ref} position={[0.55, 2.05, 0]}>
-        <planeGeometry args={[1.1, 0.65]} />
-        <meshStandardMaterial color={color} side={2} roughness={0.7} />
-      </mesh>
     </group>
   );
 }
@@ -315,13 +264,11 @@ function Stand({ stand, colors, banner }: { stand: StadiumData["stand"]; colors:
       canvasTex(2048, 128, (g) => {
         const stripe = 128;
         for (let x = 0; x < 2048; x += stripe) {
-          g.fillStyle = (x / stripe) % 2 === 0 ? colors[1] ?? "#1f6feb" : "#0b1230";
+          g.fillStyle = (x / stripe) % 2 === 0 ? "#1d2027" : "#191c22";
           g.fillRect(x, 0, stripe, 128);
         }
-        g.fillStyle = "#0b1230";
-        g.fillRect(640, 0, 768, 128);
-        g.fillStyle = colors[0] ?? "#c6f432";
-        g.font = "italic 900 92px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+        g.fillStyle = "rgba(242,243,245,0.7)";
+        g.font = "600 64px 'Space Grotesk', 'Helvetica Neue', sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillText(banner, 1024, 70);
@@ -340,14 +287,14 @@ function Stand({ stand, colors, banner }: { stand: StadiumData["stand"]; colors:
             </mesh>
             <mesh position={[0, top + 0.12, STAND_FRONT_Z - row * ROW_DEPTH - 0.75]}>
               <boxGeometry args={[STAND_WIDTH, 0.24, 0.28]} />
-              <meshStandardMaterial color={row % 2 === 0 ? "#1f4fb8" : "#173a8a"} roughness={0.8} />
+              <meshStandardMaterial color={row % 2 === 0 ? "#2a2f37" : "#252930"} roughness={0.8} />
             </mesh>
           </group>
         );
       })}
       <mesh position={[0, 0.62, STAND_FRONT_Z + 0.01]}>
         <planeGeometry args={[STAND_WIDTH, 1.1]} />
-        <meshStandardMaterial map={bannerTex ?? undefined} emissiveMap={bannerTex ?? undefined} emissive="#ffffff" emissiveIntensity={0.3} />
+        <meshStandardMaterial map={bannerTex ?? undefined} emissiveMap={bannerTex ?? undefined} emissive="#ffffff" emissiveIntensity={0.15} />
       </mesh>
       <mesh position={[0, (topY + 4) / 2, backZ - 0.3]}>
         <boxGeometry args={[STAND_WIDTH + 1, topY + 4, 0.6]} />
@@ -361,15 +308,11 @@ function Stand({ stand, colors, banner }: { stand: StadiumData["stand"]; colors:
         <boxGeometry args={[STAND_WIDTH + 2.2, 0.12, 8.1]} />
         <meshStandardMaterial color="#eef3ff" roughness={1} />
       </mesh>
-      <StringLights y={topY + 3.3} z={backZ + 7.6} width={STAND_WIDTH} />
       {[-30, -10, 10, 30].map((x) => (
         <mesh key={x} position={[x, (topY + 3.6) / 2, backZ + 6.5]}>
           <boxGeometry args={[0.3, topY + 3.6, 0.3]} />
           <meshStandardMaterial color={stand.steel} metalness={0.5} roughness={0.4} />
         </mesh>
-      ))}
-      {[-24, -12, 12, 24].map((x, i) => (
-        <Flag key={x} x={x} y={topY + 3.9} z={backZ + 4} color={i % 2 ? colors[0] ?? "#c6f432" : colors[1] ?? "#1f6feb"} phase={i} />
       ))}
     </group>
   );
@@ -378,9 +321,9 @@ function Stand({ stand, colors, banner }: { stand: StadiumData["stand"]; colors:
 /** Low-poly fjord mountains in layers, lighter with distance, with snow caps. */
 function Mountains() {
   const layers = [
-    { z: -150, color: "#6a5a9c", snow: "#c9c4ec", seed: 3, h: [40, 62], r: [36, 50], n: 7 },
-    { z: -110, color: "#43407e", snow: "#b5b6e6", seed: 9, h: [26, 42], r: [26, 36], n: 8 },
-    { z: -75, color: "#2b2f63", snow: "#a6acd9", seed: 17, h: [14, 24], r: [18, 26], n: 9 },
+    { z: -150, color: "#3c4452", snow: "#9aa3b2", seed: 3, h: [40, 62], r: [36, 50], n: 7 },
+    { z: -110, color: "#2f3641", snow: "#8a93a2", seed: 9, h: [26, 42], r: [26, 36], n: 8 },
+    { z: -75, color: "#252b34", snow: "#7d8695", seed: 17, h: [14, 24], r: [18, 26], n: 9 },
   ];
   return (
     <group>
@@ -456,7 +399,7 @@ export function Stadium({ data, clubName, scoreboard }: { data: StadiumData; clu
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -60]}>
         <planeGeometry args={[600, 200]} />
-        <meshStandardMaterial color="#b9bde3" roughness={1} />
+        <meshStandardMaterial color="#9aa1ad" roughness={1} />
       </mesh>
       <Stand stand={data.stand} colors={data.boards} banner={clubName.toUpperCase()} />
       <Crowd colors={data.crowd} />

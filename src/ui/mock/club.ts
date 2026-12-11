@@ -77,7 +77,7 @@ export const club = {
   cash: 142_300,
   income: 170_000,
   members: 3,
-  colors: { primary: "#1f6feb", secondary: "#c6f432" },
+  colors: { primary: "#5b7bb3", secondary: "#e9ebee" },
 };
 
 export const players: MockPlayer[] = [

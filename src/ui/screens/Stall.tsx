@@ -113,7 +113,6 @@ export function StallScreen() {
       </Panel>
 
       <div className="stall__hero" aria-hidden>
-        <span className="stall__bignum">{p.shirt}</span>
       </div>
 
       <Panel className="stall__detail rise" key={p.id}>
