@@ -1,0 +1,15 @@
+10000 matches per row
+
+Equal teams, both habit (67 v 67)                          W  43.5%  D  12.6%  L  43.9%  goals 8.19
+Best v middling, identical tactics (70 v 64)               W  58.7%  D  15.9%  L  25.4%  goals 7.13
+Best v middling, each club's own habit (70 v 64)           W  57.3%  D  12.4%  L  30.3%  goals 8.29
+Diminishing returns: 65 v 55                               W  72.5%  D   9.8%  L  17.8%  goals 8.23
+Diminishing returns: 95 v 85                               W  53.8%  D  12.2%  L  34.0%  goals 8.57
+Smart v random, equal (67 v 67)                            W  79.8%  D   8.0%  L  12.3%  goals 9.13
+Smart v habit, equal (67 v 67)                             W  73.8%  D   9.2%  L  16.9%  goals 9.45
+Smart 10% weaker v habit (63 v 70)                         W  53.5%  D  13.6%  L  32.9%  goals 8.35
+Same, but smart only scouts (no live changes) (63 v 70)    W  52.6%  D  12.6%  L  34.9%  goals 8.37
+Smart 10% weaker v random (63 v 70)                        W  61.6%  D  13.0%  L  25.4%  goals 8.04
+Smart v smart, best v middling (70 v 64)                   W  65.7%  D  13.5%  L  20.9%  goals 9.17
+
+145 s

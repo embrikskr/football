@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "balance": "tsx scripts/balance.ts"
   },
   "repository": {
     "type": "git",
