@@ -5,6 +5,7 @@
  */
 import type { Tactics } from "@/engine/types";
 import { canList, listPlayer, placeBid } from "./market";
+import { cleanOrders } from "./orders";
 import { setRole } from "./players";
 import { FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL } from "./training";
 import type { Focus, Intensity, SquadRole, TacticRule, World } from "./types";
@@ -42,6 +43,8 @@ export function applyAction(w: World, a: Action): ActionResult {
         subAtEnergy: sub,
         ...(shooter ? { shooter } : {}),
       };
+      const orders = cleanOrders(a.tactics.orders, me.players.filter((p) => p.pos !== "K").map((p) => p.id));
+      if (Object.keys(orders).length > 0) c.tactics.orders = orders;
       c.rules = a.rules.slice(0, RULE_LIMIT).map((r) => ({ id: String(r.id).slice(0, 40), when: r.when, then: r.then, on: !!r.on }));
       c.players = c.players.map((p) => ({ ...p, captain: p.id === a.captain }));
       return { world: next, ok: true, message: "Taktikken er lagret." };

@@ -11,6 +11,8 @@ import { dayLabel, roundDate } from "@/game/schedule";
 import { kickoffLabel } from "@/ui/online/time";
 import type { TacticRule, ThenKey, WhenKey } from "@/game/types";
 import type { Press, Style, Tactics, Tempo } from "@/engine/types";
+import { OrdersEditor } from "@/ui/match/Orders";
+import "@/ui/match/match.css";
 import "./taktikk.css";
 
 const PRESS: readonly Press[] = ["low", "mid", "high"];
@@ -75,6 +77,7 @@ export function TaktikkScreen() {
   const kickAt = online?.league.kickoffs[world.round];
   const when = fx ? (kickAt ? kickoffLabel(kickAt) : `${dayLabel(roundDate(world.seasonStart, world.round))} 19:00`) : "";
   const outfield = me.players.filter((p) => p.pos !== "K");
+  const squad = outfield.filter((p) => p.role !== "reserve").sort((a, b) => (a.role === b.role ? 0 : a.role === "start" ? -1 : 1));
 
   const save = () => {
     void act({ type: "saveTactics", tactics: { ...t }, rules, captain }).then((r) => setSaved(r.ok));
@@ -149,7 +152,16 @@ export function TaktikkScreen() {
 
       <div className="tk__center" />
 
-      <Panel eyebrow="Brukes når du ikke er pålogget" title="Forhåndsinstrukser" className="tk__right rise">
+      <div className="tk__right">
+      <Panel eyebrow={opp ? `Dekking gjelder ${opp.name}` : "Gjelder neste kamp"} title="Spillerinstrukser" className="rise">
+        <OrdersEditor
+          players={squad.map((p) => ({ id: p.id, name: p.name, shirt: p.shirt }))}
+          opponents={(opp?.players ?? []).filter((p) => p.pos !== "K" && p.role !== "reserve").map((p) => ({ id: p.id, name: p.name, shirt: p.shirt }))}
+          orders={t.orders ?? {}}
+          onChange={(orders) => set({ orders })}
+        />
+      </Panel>
+      <Panel eyebrow="Brukes når du ikke er pålogget" title="Forhåndsinstrukser" className="rise">
         <div className="rules">
           {rules.length === 0 && <p className="muted small">Ingen instrukser. Legg til en under.</p>}
           {rules.map((r) => (
@@ -230,6 +242,7 @@ export function TaktikkScreen() {
           </button>
         </div>
       </Panel>
+      </div>
     </main>
   );
 }

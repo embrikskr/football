@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type MatchInput, type MatchResult, type Position, type Side, type Tactics } from "@/engine/types";
+import { FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type MatchEvent, type MatchInput, type MatchResult, type Position, type Side, type Tactics } from "@/engine/types";
 import { club as clubOf, computeTable, myFixture } from "@/game/league";
 import { PRESS_LABEL, STYLE_LABEL, TEMPO_LABEL } from "@/game/players";
 import type { World } from "@/game/types";
@@ -10,7 +10,8 @@ import { api, type LiveAnswer, type LiveMine } from "@/ui/online/api";
 import { kickoffLabel, untilLabel } from "@/ui/online/time";
 import { useWorld } from "@/ui/state/world";
 import { Crest } from "@/ui/kit/art";
-import { Choice, Feed, feedFrom, phase, PRESS_SHORT, ResultView, Scoreboard, STYLE_SHORT, TEMPO_SHORT } from "./MatchScreen";
+import { Choice, Feed, feedFrom, person, phase, PRESS_SHORT, ResultView, Scoreboard, STYLE_SHORT, TEMPO_SHORT } from "./MatchScreen";
+import { OrdersEditor } from "./Orders";
 import { type PitchSource } from "./Pitch";
 import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
@@ -187,7 +188,7 @@ function Live({ world, answer, send, err }: { world: World; answer: Answer; send
           <aside className="live__side">
             {m.mine && (
               <section className="panel">
-                <OnlineControls mine={m.mine} people={people} send={send} err={err} />
+                <OnlineControls mine={m.mine} people={people} opponents={opponentsOnPitch(m.events, m.lineups[m.mine.side === "home" ? "away" : "home"], m.mine.side === "home" ? "away" : "home")} send={send} err={err} />
               </section>
             )}
             <section className="panel">
@@ -200,7 +201,14 @@ function Live({ world, answer, send, err }: { world: World; answer: Answer; send
   );
 }
 
-function OnlineControls({ mine, people, send, err }: { mine: LiveMine; people: Record<string, PersonInfo>; send: (c: LiveMine["pending"][number]["command"]) => void; err: string }) {
+/** The opponent's outfield players on the pitch now, from the lineup and the substitutions so far. */
+function opponentsOnPitch(events: readonly MatchEvent[], lineup: string[], side: Side): string[] {
+  const on = [...lineup];
+  for (const e of events) if (e.type === "substitution" && e.side === side) on[on.indexOf(e.off)] = e.on;
+  return on.slice(1);
+}
+
+function OnlineControls({ mine, people, opponents, send, err }: { mine: LiveMine; people: Record<string, PersonInfo>; opponents: string[]; send: (c: LiveMine["pending"][number]["command"]) => void; err: string }) {
   const [out, setOut] = useState<string | null>(null);
   const wanted: Tactics = { ...mine.tactics };
   for (const p of mine.pending) if (p.command.type === "tactics") Object.assign(wanted, p.command.tactics);
@@ -262,6 +270,15 @@ function OnlineControls({ mine, people, send, err }: { mine: LiveMine; people: R
         <p className="muted small">
           {PRESS_LABEL[wanted.press]} · {STYLE_LABEL[wanted.style]} · {TEMPO_LABEL[wanted.tempo]}. Bytter er flygende og ubegrensede.
         </p>
+      </div>
+      <div className="ctrl__squad">
+        <span className="eyebrow">Spillerinstrukser</span>
+        <OrdersEditor
+          players={[...mine.onPitch.slice(1), ...mine.bench].map((id) => person(people, id))}
+          opponents={opponents.map((id) => person(people, id))}
+          orders={wanted.orders ?? {}}
+          onChange={(orders) => send({ type: "tactics", tactics: { orders } })}
+        />
       </div>
     </div>
   );

@@ -8,8 +8,11 @@ import {
   type MatchEvent,
   type MatchInput,
   type MatchResult,
+  type Line,
   type Player,
+  type PlayerOrder,
   type Press,
+  type ShootHabit,
   type Side,
   type Style,
   type Tactics,
@@ -77,7 +80,34 @@ export const TUNING = {
   recoverPerSec: 0.006,
   /** Ratings at zero energy, as a share of full ratings. */
   exhaustedShare: 0.65,
+
+  // Individual player orders (Tactics.orders).
+  /** Weight in attacking phases (finish, target, press) by line. */
+  lineAttack: { back: 0.75, normal: 1, forward: 1.25 } as Record<Line, number>,
+  /** Weight in defending phases (block, lastLine) by line. */
+  lineDefend: { back: 1.3, normal: 1, forward: 0.65 } as Record<Line, number>,
+  lineDrain: { back: 0.92, normal: 1, forward: 1.1 } as Record<Line, number>,
+  /** Added to the counter exposure of a team for each of its players on that line. */
+  lineExposure: { back: -0.08, normal: 0, forward: 0.2 } as Record<Line, number>,
+  /** Weight for being picked as the shooter. */
+  shootPick: { less: 0.35, normal: 1, more: 2.2 } as Record<ShootHabit, number>,
+  /** Added to the chance to shoot in the final third when this player has the ball. */
+  shootHolder: { less: -0.2, normal: 0, more: 0.15 } as Record<ShootHabit, number>,
+  /** Shot quality by habit: shooting more means more rushed shots, less means only clear chances. */
+  shootXg: { less: 0.15, normal: 0, more: -0.1 } as Record<ShootHabit, number>,
+  /** Share of rating a marked player loses, when marker and target are even. */
+  markBase: 0.22,
+  /** Weight of the marker in attacking phases: marking takes him out of the attack. */
+  markerAttack: 0.7,
+  /** Weight of a marked player for receiving the ball and for shooting. */
+  markedPick: 0.5,
+  markerDrain: 1.08,
+  /** Weight of the marker in the block and last line: he follows one man and leaves his zone. */
+  markerZone: 0.72,
 } as const;
+
+const ATTACK_PHASES: ReadonlySet<Phase> = new Set(["finish", "target", "press"]);
+const DEFEND_PHASES: ReadonlySet<Phase> = new Set(["block", "lastLine"]);
 
 interface TeamState {
   side: Side;
@@ -94,6 +124,10 @@ interface TeamState {
   stats: TeamStats;
   /** Indexes into input.instructions already applied. */
   applied: Set<number>;
+  /** The other team, for man-marking. */
+  opp?: TeamState;
+  /** Share of rating lost by each of our players who is being marked. */
+  marked: Map<string, number>;
 }
 
 interface Ball {
@@ -139,6 +173,10 @@ export function createMatch(input: MatchInput): MatchState {
   validateTeam(input.home);
   validateTeam(input.away);
   const teams = { home: initTeam("home", input.home), away: initTeam("away", input.away) };
+  teams.home.opp = teams.away;
+  teams.away.opp = teams.home;
+  rebuildUnits(teams.home);
+  rebuildUnits(teams.away);
   const state: MatchState = {
     seed: input.seed,
     t: 0,
@@ -272,7 +310,11 @@ function act(state: MatchState, rng: Rng) {
   }
 
   // Final third: shoot, or work the ball for a better chance.
-  const shootChance = TUNING.shootChance[at.tempo] + (ball.transition ? 0.25 : 0) + ball.patience * 0.1;
+  const shootChance =
+    TUNING.shootChance[at.tempo] +
+    (ball.transition ? 0.25 : 0) +
+    ball.patience * 0.1 +
+    TUNING.shootHolder[orderOf(att, ball.holder).shoot ?? "normal"];
   if (rng.chance(shootChance)) return shoot(state, rng, false);
   const logit =
     TUNING.workBase +
@@ -362,7 +404,7 @@ function turnover(state: MatchState, rng: Rng, zone: Zone, logTackle = true) {
   if (zone === 2) won.stats.turnoversWonHigh++;
 
   if (zone < 2) {
-    const p = TUNING.counterChance[won.tactics.tempo] * TUNING.counterExposure[lost.tactics.press];
+    const p = TUNING.counterChance[won.tactics.tempo] * Math.max(0.3, TUNING.counterExposure[lost.tactics.press] + lineExposure(lost));
     if (rng.chance(p)) {
       state.events.push({ t: state.t, type: "counter", side: won.side, by });
       won.stats.counters++;
@@ -387,7 +429,8 @@ function shoot(state: MatchState, rng: Rng, longRange: boolean) {
     (ball.transition && !longRange ? TUNING.transitionXg : 0) +
     (longRange ? 0 : ball.patience * TUNING.patienceXg) +
     (def.tactics.press === "low" && !longRange ? TUNING.lowBlockXg : 0) +
-    (longRange ? 0 : finalThirdEdge(att, def) / 2);
+    (longRange ? 0 : finalThirdEdge(att, def) / 2) +
+    TUNING.shootXg[orderOf(att, by).shoot ?? "normal"];
   const xg = sigmoid(logit);
   const goal = rng.chance(xg);
   const onTarget = goal || rng.chance(0.45);
@@ -442,7 +485,7 @@ function tick(state: MatchState, ms: number) {
       TUNING.drainPerSec * TUNING.pressDrain[team.tactics.press] * TUNING.tempoDrain[team.tactics.tempo] * secs;
     team.onPitch.forEach((id, i) => {
       const p = team.byId.get(id)!;
-      const rate = drain * (1.35 - p.ratings.stamina / 100) * (i === 0 ? 0.25 : 1);
+      const rate = drain * (1.35 - p.ratings.stamina / 100) * (i === 0 ? 0.25 : orderDrain(team, id));
       team.energy.set(id, clamp(team.energy.get(id)! - rate, 0, 1));
     });
     for (const id of team.bench) {
@@ -477,6 +520,7 @@ function initTeam(side: Side, input: TeamInput): TeamState {
       longBallsLost: 0,
     },
     applied: new Set(),
+    marked: new Map(),
   };
   assignRoles(team);
   rebuildUnits(team);
@@ -485,10 +529,76 @@ function initTeam(side: Side, input: TeamInput): TeamState {
 
 /** A player's rating after energy and playing out of position. */
 function rating(team: TeamState, p: Player, key: keyof Player["ratings"], role?: Role): number {
+  const marked = key === "goalkeeping" ? 0 : (team.marked.get(p.id) ?? 0);
+  return Math.max(20, freshRating(team, p, key, role) * (1 - marked));
+}
+
+/** Rating after energy and position, before man-marking. */
+function freshRating(team: TeamState, p: Player, key: keyof Player["ratings"], role?: Role): number {
   const energy = team.energy.get(p.id) ?? 1;
   const energyShare = TUNING.exhaustedShare + (1 - TUNING.exhaustedShare) * energy;
   const outOfPosition = role && p.position !== role ? 1 - OUT_OF_POSITION : 1;
   return Math.max(20, p.ratings[key] * energyShare * outOfPosition);
+}
+
+const NO_ORDER: PlayerOrder = {};
+
+function orderOf(team: TeamState, id: string): PlayerOrder {
+  return team.tactics.orders?.[id] ?? NO_ORDER;
+}
+
+/** The opponent this player is marking, if both are on the pitch. */
+function markTarget(team: TeamState, id: string): string | undefined {
+  const target = orderOf(team, id).mark;
+  if (!target || !team.opp) return undefined;
+  return team.opp.onPitch.indexOf(target) > 0 ? target : undefined;
+}
+
+/**
+ * Works out who on this team is being marked, and how hard. A good defender
+ * with energy left marks better; a quick target is harder to mark.
+ */
+function updateMarks(team: TeamState) {
+  team.marked = new Map();
+  const opp = team.opp;
+  if (!opp?.tactics.orders) return;
+  for (const markerId of opp.onPitch.slice(1)) {
+    const target = markTarget(opp, markerId);
+    if (!target) continue;
+    const marker = skillValue(freshRating(opp, opp.byId.get(markerId)!, "defending", opp.roles.get(markerId)));
+    const runner = skillValue(freshRating(team, team.byId.get(target)!, "pace", team.roles.get(target)));
+    const share = TUNING.markBase * clamp(marker / runner, 0.6, 1.4);
+    team.marked.set(target, Math.max(team.marked.get(target) ?? 0, share));
+  }
+}
+
+/** How much a player adds to a phase: his role, his line and whether he is marking. */
+function phaseWeight(team: TeamState, id: string, phase: Phase): number {
+  let w = PHASES[phase].weights[team.roles.get(id)!];
+  const order = orderOf(team, id);
+  if (order === NO_ORDER) return w;
+  const line = order.line ?? "normal";
+  if (ATTACK_PHASES.has(phase)) w *= TUNING.lineAttack[line];
+  if (DEFEND_PHASES.has(phase)) w *= TUNING.lineDefend[line];
+  if (markTarget(team, id)) {
+    if (phase === "finish" || phase === "target" || phase === "progress") w *= TUNING.markerAttack;
+    if (DEFEND_PHASES.has(phase)) w *= TUNING.markerZone;
+  }
+  return w;
+}
+
+function orderDrain(team: TeamState, id: string): number {
+  const order = orderOf(team, id);
+  if (order === NO_ORDER) return 1;
+  return TUNING.lineDrain[order.line ?? "normal"] * (markTarget(team, id) ? TUNING.markerDrain : 1);
+}
+
+/** Extra counter exposure from players pushed forward (or kept back). */
+function lineExposure(team: TeamState): number {
+  if (!team.tactics.orders) return 0;
+  let x = 0;
+  for (const id of team.onPitch.slice(1)) x += TUNING.lineExposure[orderOf(team, id).line ?? "normal"];
+  return x;
 }
 
 /**
@@ -511,32 +621,40 @@ function assignRoles(team: TeamState) {
 }
 
 function rebuildUnits(team: TeamState) {
+  updateMarks(team);
   for (const phase of Object.keys(PHASES) as Phase[]) {
-    const { attrs, weights } = PHASES[phase];
+    const { attrs } = PHASES[phase];
     let sum = 0;
     team.onPitch.slice(1).forEach((id) => {
       const role = team.roles.get(id)!;
       const p = team.byId.get(id)!;
       let v = 0;
       for (const a of attrs) v += skillValue(rating(team, p, a, role));
-      sum += weights[role] * (v / attrs.length);
+      sum += phaseWeight(team, id, phase) * (v / attrs.length);
     });
     team.units[phase] = sum;
   }
 }
 
 function pickPlayer(rng: Rng, team: TeamState, phase: Phase, not?: string): string {
-  const weights = PHASES[phase].weights;
   const ids = team.onPitch.slice(1);
-  const w = ids.map((id) => (id === not ? 0 : weights[team.roles.get(id)!] + 0.05));
+  const w = ids.map((id) =>
+    id === not ? 0 : (phaseWeight(team, id, phase) + 0.05) * (team.marked.has(id) ? TUNING.markedPick : 1),
+  );
   return ids[rng.weightedIndex(w)]!;
 }
 
 function pickShooter(rng: Rng, team: TeamState, holder: string): string {
   const ids = team.onPitch.slice(1);
   const w = ids.map((id) => {
-    const base = PHASES.finish.weights[team.roles.get(id)!];
-    return base * (id === holder ? 3 : 1) * (id === team.tactics.shooter ? 4 : 1);
+    const base = phaseWeight(team, id, "finish");
+    return (
+      base *
+      (id === holder ? 3 : 1) *
+      (id === team.tactics.shooter ? 4 : 1) *
+      TUNING.shootPick[orderOf(team, id).shoot ?? "normal"] *
+      (team.marked.has(id) ? TUNING.markedPick : 1)
+    );
   });
   return ids[rng.weightedIndex(w)]!;
 }
@@ -552,11 +670,14 @@ function applyCommand(state: MatchState, side: Side, cmd: Command) {
 
 function setTactics(state: MatchState, team: TeamState, change: Partial<Tactics>) {
   const next = { ...team.tactics, ...change };
-  const changed = (Object.keys(next) as (keyof Tactics)[]).some((k) => next[k] !== team.tactics[k]);
+  const changed = (Object.keys(next) as (keyof Tactics)[]).some((k) =>
+    k === "orders" ? JSON.stringify(next.orders ?? {}) !== JSON.stringify(team.tactics.orders ?? {}) : next[k] !== team.tactics[k],
+  );
   if (!changed) return;
   team.tactics = next;
   assignRoles(team);
   rebuildUnits(team);
+  if (team.opp) rebuildUnits(team.opp);
   state.events.push({ t: state.t, type: "tactics", side: team.side, tactics: { ...next } });
 }
 
@@ -569,6 +690,7 @@ function substitute(state: MatchState, team: TeamState, off: string, on: string)
   team.bench[benchSlot] = off;
   assignRoles(team);
   rebuildUnits(team);
+  if (team.opp) rebuildUnits(team.opp);
   state.events.push({ t: state.t, type: "substitution", side: team.side, off, on });
   return true;
 }

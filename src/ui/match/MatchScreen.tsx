@@ -14,6 +14,7 @@ import { useWorld } from "@/ui/state/world";
 import { type PitchSource } from "./Pitch";
 import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
+import { OrdersEditor, type OrderPerson } from "./Orders";
 import { displayTime, finishNow, getSession, isOver, onSessionChange, order, setPaused, setSpeed, startSession, sync, type LiveSession } from "./session";
 import { leagueSession, TRAINING, trainingSession } from "./setup";
 import "./match.css";
@@ -206,8 +207,22 @@ function Controls({ s }: { s: LiveSession }) {
         ))}
         <p className="muted small">Bytter er flygende og ubegrensede. Spillere henter seg inn på benken.</p>
       </div>
+      <div className="ctrl__squad">
+        <span className="eyebrow">Spillerinstrukser</span>
+        <OrdersEditor
+          players={[...team.onPitch.slice(1), ...team.bench].map((id) => person(s.people, id))}
+          opponents={s.state.teams[s.mySide === "home" ? "away" : "home"].onPitch.slice(1).map((id) => person(s.people, id))}
+          orders={wanted.orders ?? {}}
+          disabled={over}
+          onChange={(orders) => order(s, { type: "tactics", tactics: { orders } }, "Spillerinstrukser endret")}
+        />
+      </div>
     </div>
   );
+}
+
+export function person(people: Record<string, PersonInfo>, id: string): OrderPerson {
+  return { id, name: people[id]?.name ?? id, shirt: people[id]?.shirt ?? 0 };
 }
 
 // ---------------------------------------------------------------------------

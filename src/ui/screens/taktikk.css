@@ -166,3 +166,9 @@
   font-size: 18px;
   color: var(--muted);
 }
+
+.tk__right {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}

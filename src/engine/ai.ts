@@ -10,6 +10,7 @@ import {
   type Command,
   type Formation,
   type Player,
+  type PlayerOrder,
   type Press,
   type Style,
   type Tactics,
@@ -182,6 +183,15 @@ export function smartController(opts: { strengthGap: number }): Controller {
     for (const k of ["formation", "press", "style", "tempo"] as const) {
       if (want[k] !== mine[k]) (change as Record<string, unknown>)[k] = want[k];
     }
+    // Player orders late on: everyone back to protect a lead, forwards up to chase.
+    const outfield = view.onPitch[side].slice(1);
+    const line = left <= 60_000 && lead > 0 ? "back" : left <= 90_000 && lead < 0 ? "forward" : undefined;
+    const orders: Record<string, PlayerOrder> = {};
+    if (line) {
+      const roleOf = (id: string) => view.players[side].find((p) => p.id === id)?.position;
+      for (const id of outfield) if (line === "back" || roleOf(id) !== "DEF") orders[id] = { line };
+    }
+    if (JSON.stringify(orders) !== JSON.stringify(mine.orders ?? {})) change.orders = orders;
     const cmds: Command[] = [];
     if (Object.keys(change).length > 0) cmds.push({ type: "tactics", tactics: change });
     return cmds;

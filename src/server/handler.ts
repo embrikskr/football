@@ -212,7 +212,8 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
     const ids = matches.map((x) => x.id);
     let orders: OrderRow[] = (await db.from("match_orders").select("match_id, club_id, chunk, command").in("match_id", ids)).data ?? [];
     if (action === "order") {
-      const cmd = cleanCommand(body.command);
+      const side = mine.home === m.club_id ? "home" : "away";
+      const cmd = cleanCommand(body.command, mine.input[side].players.map((p) => p.id));
       if (!cmd) throw new Fail("Ugyldig ordre.");
       if (now < mine.kickoff_at || now >= mine.kickoff_at + MATCH_LENGTH_MS - 15_000) throw new Fail("Kampen er ikke i gang.");
       const row = { match_id: mine.id, club_id: m.club_id, chunk: orderChunk(mine, now), command: cmd };

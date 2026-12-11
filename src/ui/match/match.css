@@ -683,3 +683,67 @@
   transition: opacity 0.2s;
   pointer-events: none;
 }
+
+/* Player orders */
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.orders__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.orders__p {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-align: left;
+  font-size: 13px;
+}
+.orders__p:hover {
+  background: var(--surface-3);
+}
+.orders__p.is-sel {
+  border-color: var(--accent);
+}
+.orders__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.orders__sum {
+  font-size: 12px;
+  color: var(--muted);
+}
+.orders__sum.is-set {
+  color: var(--accent);
+}
+.orders__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.orders__note {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.orders__mark {
+  display: flex;
+  flex-direction: column;
+}
+.orders__mark .eyebrow {
+  margin-bottom: 6px;
+}
+.orders__mark .select {
+  width: 100%;
+}
