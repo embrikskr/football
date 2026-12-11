@@ -6,7 +6,9 @@ import type { ReactNode } from "react";
 import { GameProvider, useGame } from "@/ui/state/game";
 import { TopNav } from "@/ui/hub/TopNav";
 import type { SceneMode } from "@/ui/scene/SceneHost";
-import { WorldProvider } from "@/ui/state/world";
+import { useWorld, WorldProvider } from "@/ui/state/world";
+import { club as clubOf, myClub, myFixture } from "@/game/league";
+import { normaliseRoles } from "@/game/players";
 import { LiveRunner } from "@/ui/match/LiveRunner";
 
 const SceneHost = dynamic(() => import("@/ui/scene/SceneHost"), { ssr: false });
@@ -21,6 +23,11 @@ export function modeFor(path: string): SceneMode {
 
 function SceneLayer({ mode }: { mode: SceneMode }) {
   const g = useGame();
+  const { world } = useWorld();
+  const me = myClub(world);
+  const fx = myFixture(world);
+  const opp = fx ? clubOf(world, fx.side === "home" ? fx.away : fx.home) : null;
+  const scoreboard = opp ? (fx!.side === "home" ? `${me.short} – ${opp.short}  19:00` : `${opp.short} – ${me.short}  19:00`) : `${me.short}  sesong ${world.season}`;
   return (
     <div className="scene-layer">
       <SceneHost
@@ -31,6 +38,9 @@ function SceneLayer({ mode }: { mode: SceneMode }) {
         onSelect={g.setSelectedId}
         formation={g.formation}
         previewKitId={g.previewKitId}
+        squad={normaliseRoles(me.players, world.round)}
+        scoreboard={scoreboard}
+        clubName={me.name}
       />
     </div>
   );

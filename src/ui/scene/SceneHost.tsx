@@ -10,7 +10,7 @@ import { RiggedFootballer } from "./RiggedFootballer";
 import { Sky, Snow } from "./Sky";
 import { Stadium } from "./Stadium";
 import { kits, stadiums } from "@/ui/mock/content";
-import { club, nextLeague, players, POS_LABEL } from "@/ui/mock/club";
+import { club, nextLeague, players as mockPlayers, POS_LABEL } from "@/ui/mock/club";
 import { FORMATION_SPOTS, type Formation } from "@/ui/state/game";
 
 export type SceneMode = "hub" | "stall" | "taktikk" | "pass" | "wide";
@@ -104,14 +104,22 @@ export interface SceneHostProps {
   onSelect: (id: string) => void;
   formation: Formation;
   previewKitId: string | null;
+  /** The saved squad. Falls back to the mock squad when left out. */
+  squad?: typeof mockPlayers;
+  /** Text on the stadium scoreboard, e.g. "BFK – NIL  19:00". */
+  scoreboard?: string;
+  clubName?: string;
 }
 
-export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSelect, formation, previewKitId }: SceneHostProps) {
+export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSelect, formation, previewKitId, squad, scoreboard, clubName }: SceneHostProps) {
+  const players = squad ?? mockPlayers;
   const kit = kits[club.kitId]!;
   const stadium = stadiums[club.stadiumId]!;
-  const starters = players.filter((p) => p.role === "start");
-  const showcaseId = mode === "pass" ? "p4" : selectedId;
-  const lineup = mode === "stall" ? [players.find((p) => p.id === selectedId)!].filter(Boolean) : mode === "pass" ? starters.filter((p) => p.id === "p4") : starters;
+  // Keeper first, so the team photo and formation spots put him in goal.
+  const starters = players.filter((p) => p.role === "start").sort((a, b) => Number(b.pos === "K") - Number(a.pos === "K"));
+  const showcase = players.find((p) => p.captain) ?? starters[0];
+  const showcaseId = mode === "pass" ? showcase?.id ?? "" : selectedId;
+  const lineup = mode === "stall" ? [players.find((p) => p.id === selectedId)!].filter(Boolean) : mode === "pass" ? starters.filter((p) => p.id === showcaseId) : starters;
 
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.5, 8.4], fov: 34, near: 0.1, far: 700 }} gl={{ antialias: true }}>
@@ -135,7 +143,7 @@ export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSele
       <directionalLight position={[0, 14, 25]} intensity={0.7} color="#c9d4ff" />
 
       <Sky sky={stadium.sky} />
-      <Stadium data={stadium} clubName={club.name} scoreboard={`${club.short} – ${nextLeague.opponentShort}  19:00`} />
+      <Stadium data={stadium} clubName={clubName ?? club.name} scoreboard={scoreboard ?? `${club.short} – ${nextLeague.opponentShort}  19:00`} />
       <Snow />
 
       {lineup.map((p, i) => {
