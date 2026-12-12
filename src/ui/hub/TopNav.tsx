@@ -13,6 +13,7 @@ export const NAV = [
   { href: "/stall", label: "Stall" },
   { href: "/taktikk", label: "Taktikk" },
   { href: "/marked", label: "Marked" },
+  { href: "/okonomi", label: "Økonomi" },
   { href: "/liga", label: "Liga" },
   { href: "/pass", label: "Sesongpass" },
 ] as const;

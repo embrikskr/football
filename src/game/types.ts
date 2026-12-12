@@ -85,6 +85,28 @@ export interface TacticRule {
   on: boolean;
 }
 
+export type Facility = "stadium" | "training";
+
+export interface Facilities {
+  /** 1..5. */
+  stadium: number;
+  /** 1..5. */
+  training: number;
+  /** An upgrade under construction. Paid when started, ready after the given round. */
+  project?: { kind: Facility; level: number; season: number; readyAfterRound: number };
+}
+
+export type LedgerKind = "tickets" | "sponsor" | "tv" | "prize" | "wages" | "upkeep" | "build" | "sale" | "purchase";
+
+export interface LedgerEntry {
+  season: number;
+  /** The round the money belongs to (0-based). */
+  round: number;
+  kind: LedgerKind;
+  amount: number;
+  note?: string;
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -102,6 +124,10 @@ export interface Club {
   cash?: number;
   /** Signed-in owner of a human club (server only). */
   owner?: string;
+  /** Stadium and training ground. Missing means level 1 of both. */
+  facilities?: Facilities;
+  /** Recent money in and out for a human club, newest last. */
+  ledger?: LedgerEntry[];
 }
 
 export interface Scorer {
@@ -193,5 +219,16 @@ export function addCash(w: World, id: string, amount: number): void {
   if (!c) return;
   c.cash = clubCash(w, id) + amount;
   if (id === w.myId) w.cash = c.cash;
+}
+
+const LEDGER_MAX = 120;
+
+/** Moves money for a club and writes it in the club's ledger. Only human clubs keep money. */
+export function book(w: World, id: string, kind: LedgerKind, amount: number, note?: string, round = w.round): void {
+  const c = w.clubs.find((x) => x.id === id);
+  if (!c || c.ai || amount === 0) return;
+  addCash(w, id, amount);
+  const entry: LedgerEntry = { season: w.season, round, kind, amount, ...(note ? { note } : {}) };
+  c.ledger = [...(c.ledger ?? []), entry].slice(-LEDGER_MAX);
 }
 export const SQUAD_MAX = 10;

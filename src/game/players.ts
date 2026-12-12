@@ -69,6 +69,11 @@ export function teamInput(club: Club, round = 0): TeamInput {
   const tactics: Tactics = { ...club.tactics };
   if (shooter) tactics.shooter = shooter;
   else delete tactics.shooter;
+  if (tactics.orders) {
+    const orders = Object.fromEntries(Object.entries(tactics.orders).filter(([id]) => inSquad.has(id)));
+    if (Object.keys(orders).length > 0) tactics.orders = orders;
+    else delete tactics.orders;
+  }
   return {
     id: club.id,
     name: club.name,

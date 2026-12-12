@@ -13,9 +13,10 @@ import { createMatch, giveOrder, matchResult, playChunk, viewMatch, type MatchSt
 import type { Controller } from "@/engine/simulate";
 import { CHUNK_MS, FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type Command, type MatchInput, type MatchResult, type Side } from "@/engine/types";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game/create";
-import { ageClub, computeTable, finishRound, leagueMatch } from "@/game/league";
+import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPrizes } from "@/game/league";
 import { roundRobin } from "@/game/schedule";
 import { normaliseRoles } from "@/game/players";
+import { cleanOrders } from "@/game/orders";
 import { ROUNDS, type Club, type World } from "@/game/types";
 
 export type LeagueMode = "normal" | "test";
@@ -254,7 +255,7 @@ export function orderChunk(row: MatchRow, now: number): number {
 }
 
 /** Checks an order from a manager. Returns a clean command or null. */
-export function cleanCommand(c: unknown): Command | null {
+export function cleanCommand(c: unknown, ownIds: readonly string[] = []): Command | null {
   if (!c || typeof c !== "object") return null;
   const x = c as Record<string, unknown>;
   if (x.type === "sub" && typeof x.off === "string" && typeof x.on === "string") return { type: "sub", off: x.off.slice(0, 60), on: x.on.slice(0, 60) };
@@ -266,6 +267,8 @@ export function cleanCommand(c: unknown): Command | null {
     if (STYLES.includes(t.style as never)) out.style = t.style;
     if (TEMPOS.includes(t.tempo as never)) out.tempo = t.tempo;
     if (typeof t.subAtEnergy === "number" && t.subAtEnergy >= 0 && t.subAtEnergy <= 80) out.subAtEnergy = Math.round(t.subAtEnergy);
+    // Orders replace the whole set, so an empty object clears them.
+    if (t.orders && typeof t.orders === "object") out.orders = cleanOrders(t.orders, ownIds);
     return Object.keys(out).length ? { type: "tactics", tactics: out } : null;
   }
   return null;
@@ -370,7 +373,10 @@ export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], n
  */
 export function endSeason(l: LeagueRow): { division: number; club: Club; position: number }[] {
   const table = computeTable(l.doc);
-  return l.doc.clubs
+  const doc = structuredClone(l.doc);
+  payPrizes(doc);
+  finishProjects(doc, ROUNDS, true);
+  return doc.clubs
     .filter((c) => !c.ai)
     .map((c) => {
       const position = table.findIndex((r) => r.id === c.id) + 1;

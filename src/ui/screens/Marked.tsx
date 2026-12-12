@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { Portrait } from "@/ui/kit/art";
 import { AiBadge, Coins, Panel, SkillBadge, Sticker, tierOf } from "@/ui/kit/ui";
-import { incomeFor, valueFor, wageBill, wageFor } from "@/game/economy";
+import { valueFor, wageBill, wageFor, wageLimit } from "@/game/economy";
 import { myClub } from "@/game/league";
 import { checkBid, committed as committedOf, minRaise } from "@/game/market";
 import { POS_LABEL } from "@/game/players";
@@ -133,7 +133,7 @@ export function MarkedScreen() {
   }, [list, filter, sort]);
   const myBids = list.filter((a) => a.leader === world.myId || a.sellerId === world.myId);
   const committed = committedOf(world);
-  const room = incomeFor(world.division) - wageBill(me.players.map((p) => p.skill));
+  const room = wageLimit(me, world.division) - wageBill(me.players.map((p) => p.skill));
 
   return (
     <main className="page marked">

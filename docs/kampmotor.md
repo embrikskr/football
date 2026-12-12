@@ -37,6 +37,18 @@ Spillerne mister energi på banen og får den tilbake på benken. Høyt press og
 
 `instructions` på laget sjekkes hvert 15. sekund, for eksempel: leder vi med to, gå i lavt press, eller ligger vi under etter pause, bytt til 1-1-2.
 
+## Spillerinstrukser
+
+Hver utespiller kan få en egen instruks i `tactics.orders`. Den endres i kampen på samme måte som resten av taktikken og gjelder fra neste 15 sekunder. Alle tall ligger i `TUNING` i `match.ts`.
+
+- **Posisjon:** Bli bak, Normal eller Gå fram. Gå fram gir spilleren mer vekt i avslutning, lange baller og press, mindre i blokk og bakerste linje, og sliter mer. Hver spiller som går fram gir motstanderen flere kontringer. Bli bak er det motsatte.
+- **Avslutning:** Spill heller, Normal eller Skyt mer. Skyt mer gjør at spilleren skyter oftere når han har ballen nær mål, men sjansene blir dårligere. Lønner seg bare for de beste avslutterne.
+- **Dekk:** følg én motspiller tett. Han får ballen sjeldnere og spiller dårligere, mer jo bedre forsvarsspiller den som dekker er mot farten hans. Den som dekker er borte fra angrepet og sin egen sone, og sliter mer. Gjelder bare når begge er på banen.
+
+Uten instrukser spilles kampen nøyaktig som før, uten ekstra trekk fra tilfeldighetene. `npm run orders` viser hva hver instruks gjør i 4 000 kamper. Ingen instruks er best i alle situasjoner: alle fire fram taper mye mot høyt tempo, alle bak gir færre mål i begge ender, og skudd mer hjelper bare med en god avslutter.
+
+Den smarte KI-manageren bruker instruksene sent i kampen: alle bak for å holde en ledelse siste minutt, og midtbane og spiss fram når den ligger under det siste halvannet minuttet.
+
 ## Balanse
 
 Alle tall ligger i `TUNING` i `match.ts`. Balanse justeres bare der, aldri med mer tilfeldighet. Kjør `npm run balance` for å spille 10 000 kamper per test med datastyrte managere:

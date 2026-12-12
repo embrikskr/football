@@ -5,9 +5,11 @@
  */
 import type { Tactics } from "@/engine/types";
 import { canList, listPlayer, placeBid } from "./market";
+import { cleanOrders } from "./orders";
 import { setRole } from "./players";
 import { FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL } from "./training";
-import type { Focus, Intensity, SquadRole, TacticRule, World } from "./types";
+import { book, type Facility, type Focus, type Intensity, type SquadRole, type TacticRule, type World } from "./types";
+import { BUILD_ROUNDS, canBuild, FACILITY_LABEL, facilitiesOf, nextLevel } from "./economy";
 
 export type Action =
   | { type: "saveTactics"; tactics: Tactics; rules: TacticRule[]; captain: string }
@@ -15,7 +17,8 @@ export type Action =
   | { type: "listPlayer"; playerId: string }
   | { type: "bid"; auctionId: string; amount: number }
   | { type: "setTraining"; intensity: Intensity }
-  | { type: "setFocus"; playerId: string; focus: Focus };
+  | { type: "setFocus"; playerId: string; focus: Focus }
+  | { type: "build"; kind: Facility };
 
 export interface ActionResult {
   world: World;
@@ -42,6 +45,8 @@ export function applyAction(w: World, a: Action): ActionResult {
         subAtEnergy: sub,
         ...(shooter ? { shooter } : {}),
       };
+      const orders = cleanOrders(a.tactics.orders, me.players.filter((p) => p.pos !== "K").map((p) => p.id));
+      if (Object.keys(orders).length > 0) c.tactics.orders = orders;
       c.rules = a.rules.slice(0, RULE_LIMIT).map((r) => ({ id: String(r.id).slice(0, 40), when: r.when, then: r.then, on: !!r.on }));
       c.players = c.players.map((p) => ({ ...p, captain: p.id === a.captain }));
       return { world: next, ok: true, message: "Taktikken er lagret." };
@@ -77,6 +82,18 @@ export function applyAction(w: World, a: Action): ActionResult {
       c.players = c.players.map((x) => (x.id === a.playerId ? { ...x, focus: a.focus } : x));
       const first = p.name.split(" ")[0];
       return { world: next, ok: true, message: a.focus === "rest" ? `${first} hviler fra trening.` : `${first} trener ${FOCUS_LABEL[a.focus].toLowerCase()}.` };
+    }
+    case "build": {
+      if (a.kind !== "stadium" && a.kind !== "training") return { world: w, ok: false, message: "Ukjent anlegg." };
+      const ok = canBuild(w, w.myId, a.kind);
+      if (!ok.ok) return { world: w, ok: false, message: ok.reason };
+      const next = structuredClone(w);
+      const c = next.clubs.find((x) => x.id === next.myId)!;
+      const level = nextLevel(c, a.kind)!;
+      book(next, c.id, "build", -level.cost, `${FACILITY_LABEL[a.kind]} nivå ${level.level}`);
+      const readyAfterRound = Math.min(next.round + BUILD_ROUNDS - 1, 17);
+      c.facilities = { ...facilitiesOf(c), project: { kind: a.kind, level: level.level, season: next.season, readyAfterRound } };
+      return { world: next, ok: true, message: `${FACILITY_LABEL[a.kind]} nivå ${level.level} er påbegynt. Ferdig om ${BUILD_ROUNDS} kampdager.` };
     }
     case "bid": {
       const r = placeBid(w, a.auctionId, Math.round(a.amount));

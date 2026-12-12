@@ -50,6 +50,25 @@ export const PRESSES: readonly Press[] = ["high", "mid", "low"];
 export const STYLES: readonly Style[] = ["short", "mixed", "long"];
 export const TEMPOS: readonly Tempo[] = ["slow", "normal", "fast"];
 
+/** Where an outfield player plays within the formation. */
+export type Line = "back" | "normal" | "forward";
+/** How eagerly a player shoots when he has the ball near goal. */
+export type ShootHabit = "less" | "normal" | "more";
+export const LINES: readonly Line[] = ["back", "normal", "forward"];
+export const SHOOT_HABITS: readonly ShootHabit[] = ["less", "normal", "more"];
+
+/**
+ * Individual instruction for one outfield player. Every option has a cost:
+ * pushing forward leaves space behind, shooting more wastes possession for poor
+ * finishers, and man-marking takes the marker out of the attack.
+ */
+export interface PlayerOrder {
+  line?: Line;
+  shoot?: ShootHabit;
+  /** Id of an opponent to mark tightly. Only works while both are on the pitch. */
+  mark?: string;
+}
+
 export interface Tactics {
   formation: Formation;
   press: Press;
@@ -62,6 +81,8 @@ export interface Tactics {
    * this (0..100) is swapped for the freshest bench player. 0 turns it off.
    */
   subAtEnergy: number;
+  /** Individual instructions by player id. Missing means normal. */
+  orders?: Record<string, PlayerOrder>;
 }
 
 /** Pre-match instruction, checked at every chunk boundary. Later instructions win. */
@@ -74,7 +95,7 @@ export interface Instruction {
     /** Match clock at or after this, in ms. */
     fromMs?: number;
   };
-  set: Partial<Omit<Tactics, "shooter">>;
+  set: Partial<Omit<Tactics, "shooter" | "orders">>;
 }
 
 export interface TeamInput {
