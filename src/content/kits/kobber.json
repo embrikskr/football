@@ -1,0 +1,19 @@
+{
+  "id": "kobber",
+  "name": "Kobber",
+  "outfield": {
+    "shirt": "#a5582f",
+    "trim": "#f6e7d8",
+    "shorts": "#3b2418",
+    "socks": "#a5582f",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#22324f",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#22324f",
+    "boots": "#111318",
+    "gloves": "#f6e7d8"
+  }
+}

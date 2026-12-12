@@ -22,7 +22,7 @@ export const MEMBER_MAX = 5;
 const COACH: ReadonlySet<Action["type"]> = new Set(["saveTactics", "setRole", "setTraining", "setFocus"]);
 const DIRECTOR: ReadonlySet<Action["type"]> = new Set(["listPlayer", "bid", "build"]);
 /** Allowed for every member. */
-const ANYONE: ReadonlySet<string> = new Set([]);
+const ANYONE: ReadonlySet<string> = new Set(["equip"]);
 
 /** May a member with this role take this action? */
 export function canDo(role: ClubRole, action: Action["type"] | "order"): boolean {

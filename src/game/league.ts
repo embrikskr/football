@@ -9,6 +9,7 @@ import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./crea
 import { resolveAuctions } from "./market";
 import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
+import { awardMatch, factsFor } from "./pass";
 import { book, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
@@ -168,6 +169,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   const records: MatchRecord[] = [];
   const playedIds = new Set<string>();
   const minutes: Record<string, number> = {};
+  const all: { input: MatchInput; result: MatchResult }[] = [...played];
   for (const p of played) {
     records.push(recordMatch(next, round, p.input, p.result, true));
     Object.assign(minutes, minutesShare(p.input, p.result));
@@ -177,6 +179,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     if (done.has(`${h}-${a}`)) continue;
     const { input, controllers } = leagueMatch(next, round, h, a);
     const result = simulateMatch(input, controllers);
+    all.push({ input, result });
     records.push(recordMatch(next, round, input, result, true));
     Object.assign(minutes, minutesShare(input, result));
     for (const s of ["home", "away"] as const) input[s].players.forEach((x) => playedIds.add(x.id));
@@ -219,6 +222,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     book(next, c.id, "upkeep", -upkeepPerRound(c));
   }
   const buildNews = finishProjects(next, round);
+  const passNews = awardRound(next, all, round, false);
 
   const mine = records.find((r) => r.home === next.myId || r.away === next.myId);
   const news: News[] = [];
@@ -240,7 +244,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     });
   }
   if (mine && crowds[next.myId]) news[0]!.detail = `${news[0]!.detail ? `${news[0]!.detail} · ` : ""}${crowds[next.myId]!.toLocaleString("nb-NO")} tilskuere`;
-  news.push(...buildNews);
+  news.push(...buildNews, ...passNews);
   if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
 
   next.round = round + 1;
@@ -249,6 +253,23 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   next.news = [...news, ...marketNews, ...next.news].slice(0, 12);
   return next;
 }
+
+/** Season pass XP for every human club that played. Returns news about unlocked rewards for `w.myId`. */
+export function awardRound(w: World, matches: { input: MatchInput; result: MatchResult }[], round: number, cup: boolean): News[] {
+  const news: News[] = [];
+  for (const m of matches) {
+    for (const side of ["home", "away"] as const) {
+      const c = w.clubs.find((x) => x.id === m.input[side].id);
+      if (!c || c.ai) continue;
+      const got = awardMatch(c, factsFor(m.input, m.result, side, cup), { seed: w.seed, season: w.season, round, cupWeek: isCupWeek(round) });
+      if (c.id === w.myId && got.length) news.push({ id: `n-pass-${w.season}-${round}-${cup ? "c" : "l"}`, kind: "klubb", title: `Sesongpass: ${got.map((r) => r.name).join(", ")}`, detail: "Ny belønning låst opp. Ta den i bruk under Sesongpass." });
+    }
+  }
+  return news;
+}
+
+/** Weeks with a Saturday cup round. No cup yet. */
+export const isCupWeek = (round: number) => round < 0;
 
 /** Upgrades that are ready after `round` was played (or at the season's end) open. Mutates `w`, returns news for `w.myId`. */
 export function finishProjects(w: World, round: number, seasonOver = false): News[] {

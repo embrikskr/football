@@ -1,0 +1,19 @@
+{
+  "id": "nordlys",
+  "name": "Nordlys",
+  "outfield": {
+    "shirt": "#123c3a",
+    "trim": "#6ee7b7",
+    "shorts": "#0b1f1e",
+    "socks": "#6ee7b7",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#c084fc",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#c084fc",
+    "boots": "#111318",
+    "gloves": "#6ee7b7"
+  }
+}

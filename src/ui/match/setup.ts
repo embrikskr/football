@@ -1,3 +1,4 @@
+import { teamColor } from "@/ui/kit/look";
 import { smartController, teamStrength } from "@/engine/ai";
 import { simulateMatch } from "@/engine/simulate";
 import type { MatchInput, Side, Tactics } from "@/engine/types";
@@ -66,7 +67,7 @@ export function leagueSession(w: World, speed: number): SessionArgs | null {
     controllers,
     others,
     people: people(w.clubs),
-    colors: colours(H.color, A.color),
+    colors: colours(teamColor(H), teamColor(A)),
     names: { home: H.name, away: A.name },
     shorts: { home: H.short, away: A.short },
     speed,
@@ -97,7 +98,7 @@ export function trainingSession(w: World, index: number, speed: number): Session
     controllers,
     others: [],
     people: people([me, opp]),
-    colors: colours(me.color, o.color),
+    colors: colours(teamColor(me), o.color),
     names: { home: me.name, away: o.name },
     shorts: { home: me.short, away: o.short },
     speed,

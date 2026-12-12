@@ -109,11 +109,13 @@ export interface SceneHostProps {
   /** Text on the stadium scoreboard, e.g. "BFK – NIL  19:00". */
   scoreboard?: string;
   clubName?: string;
+  /** Kit the club wears (season pass). Falls back to the home kit. */
+  kitId?: string | null;
 }
 
-export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSelect, formation, previewKitId, squad, scoreboard, clubName }: SceneHostProps) {
+export default function SceneHost({ mode, hoveredId, onHover, selectedId, onSelect, formation, previewKitId, squad, scoreboard, clubName, kitId }: SceneHostProps) {
   const players = squad ?? mockPlayers;
-  const kit = kits[club.kitId]!;
+  const kit = (kitId && kits[kitId]) || kits[club.kitId]!;
   const stadium = stadiums[club.stadiumId]!;
   // Keeper first, so the team photo and formation spots put him in goal.
   const starters = players.filter((p) => p.role === "start").sort((a, b) => Number(b.pos === "K") - Number(a.pos === "K"));

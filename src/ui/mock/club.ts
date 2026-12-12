@@ -93,8 +93,6 @@ export const players: MockPlayer[] = [
   { id: "p10", name: "Leo Moen", shirt: 16, pos: "MB", age: 17, skill: 48, form: 100, role: "reserve", skin: "#f5d3b8", hair: "#e0c080", hairStyle: "curly", pose: "relaxed", ratings: r(46, 53, 38, 61, 66, 10), contract: 3, grades: [6, 6, 6, 6, 6], goals: 0, assists: 0, trait: "Akademispiller" },
 ];
 
-export const seasonPass = { tier: 7, maxTier: 30, xp: 380, xpForNext: 500, name: "Sesong 1: Mørketid", daysLeft: 19, premium: false };
-
 export const lastMatch = { home: "Solstad IL", away: "Brakvik FK", homeGoals: 4, awayGoals: 6, outcome: "Seier" as const, motm: "Jonas Fjell" };
 
 /** Hour and minute of the division's fixed kickoff, local time. */
@@ -201,33 +199,6 @@ export const auctions: Auction[] = [
   { id: "a4", name: "Isak Berge", pos: "K", age: 25, skill: 66, seller: "Fritt marked", free: true, bid: 30_000, bids: 2, minutesLeft: 1_020, skin: "#8a5536", hair: "#121212", hairStyle: "buzz" },
   { id: "a5", name: "Noah Lund", pos: "MB", age: 18, skill: 55, seller: "Tindvik IL", sellerAi: true, bid: 9_500, bids: 1, minutesLeft: 1_310, skin: "#f6d6bd", hair: "#e3c27d", hairStyle: "mohawk" },
   { id: "a6", name: "Oskar Aas", pos: "SP", age: 32, skill: 71, seller: "Lysøy BK", bid: 33_000, bids: 4, minutesLeft: 640, skin: "#dca37c", hair: "#6b6b6b", hairStyle: "bald" },
-];
-
-export interface PassReward {
-  tier: number;
-  kind: "drakt" | "feiring" | "stadion" | "merke" | "ball" | "xp";
-  name: string;
-  premium: boolean;
-  color: string;
-  kitId?: string;
-}
-
-export const passRewards: PassReward[] = [
-  { tier: 1, kind: "merke", name: "Nordlys-merke", premium: false, color: "#5eead4" },
-  { tier: 2, kind: "ball", name: "Frostball", premium: true, color: "#bae6fd" },
-  { tier: 3, kind: "feiring", name: "Skøyteglid", premium: false, color: "#c6f432" },
-  { tier: 4, kind: "drakt", name: "Mørketid borte", premium: true, color: "#312e81", kitId: "morketid-away" },
-  { tier: 5, kind: "xp", name: "Ekstra XP", premium: false, color: "#f59e0b" },
-  { tier: 6, kind: "stadion", name: "Lyslenker", premium: true, color: "#fde68a" },
-  { tier: 7, kind: "merke", name: "Fjellmerke", premium: false, color: "#93c5fd" },
-  { tier: 8, kind: "drakt", name: "Retro 1-2-1", premium: false, color: "#dc2626", kitId: "retro-red" },
-  { tier: 9, kind: "feiring", name: "Nordlysdans", premium: true, color: "#a78bfa" },
-  { tier: 10, kind: "drakt", name: "Polarnatt", premium: true, color: "#0f172a", kitId: "polarnatt" },
-  { tier: 11, kind: "ball", name: "Glødeball", premium: false, color: "#fb923c" },
-  { tier: 12, kind: "stadion", name: "Snøtak", premium: true, color: "#e2e8f0" },
-  { tier: 13, kind: "merke", name: "Ulvemerke", premium: false, color: "#94a3b8" },
-  { tier: 14, kind: "feiring", name: "Snøengel", premium: true, color: "#f0f9ff" },
-  { tier: 15, kind: "drakt", name: "Midnattsol", premium: true, color: "#f97316", kitId: "midnattsol" },
 ];
 
 export interface Member {

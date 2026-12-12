@@ -1,0 +1,19 @@
+{
+  "id": "havdyp",
+  "name": "Havdyp",
+  "outfield": {
+    "shirt": "#0e4a5c",
+    "trim": "#9ad8e0",
+    "shorts": "#0a2f3a",
+    "socks": "#0e4a5c",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#f59e0b",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#f59e0b",
+    "boots": "#111318",
+    "gloves": "#9ad8e0"
+  }
+}

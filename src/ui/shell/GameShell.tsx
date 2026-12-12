@@ -9,6 +9,7 @@ import type { SceneMode } from "@/ui/scene/SceneHost";
 import { useWorld, WorldProvider } from "@/ui/state/world";
 import { club as clubOf, myClub, myFixture } from "@/game/league";
 import { normaliseRoles } from "@/game/players";
+import { equippedKit } from "@/game/pass";
 import { LiveRunner } from "@/ui/match/LiveRunner";
 
 const SceneHost = dynamic(() => import("@/ui/scene/SceneHost"), { ssr: false });
@@ -43,6 +44,7 @@ function SceneLayer({ mode }: { mode: SceneMode }) {
         squad={normaliseRoles(me.players, world.round)}
         scoreboard={scoreboard}
         clubName={me.name}
+        kitId={equippedKit(me)}
       />
     </div>
   );

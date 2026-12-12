@@ -131,6 +131,26 @@ export interface PublicMember {
   seen?: number;
 }
 
+export type QuestKind = "wins" | "goals" | "tight" | "lowPossession" | "underdog" | "formations" | "cup";
+
+export interface Quest {
+  kind: QuestKind;
+  target: number;
+  xp: number;
+  progress: number;
+  /** Formations already won with (for "formations"). */
+  seen?: string[];
+}
+
+/** The club's season pass for one season. */
+export interface ClubPass {
+  season: number;
+  xp: number;
+  /** Week of the current quests, 0..3; -1 before the first match. */
+  week: number;
+  quests: Quest[];
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -150,6 +170,10 @@ export interface Club {
   owner?: string;
   /** Everyone who runs the club, with roles (server only; see World.me). */
   members?: Member[];
+  /** Season pass progress. Human clubs only. */
+  pass?: ClubPass;
+  /** Rewards the club owns (kept across seasons) and what it wears. Looks only. */
+  cosmetics?: { owned: string[]; kit?: string; badge?: string };
   /** Open invite code and the role it gives (server only; the owner sees it in World.me). */
   invite?: { code: string; role: ClubRole };
   /** Stadium and training ground. Missing means level 1 of both. */

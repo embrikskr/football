@@ -1,5 +1,6 @@
 "use client";
 
+import { teamColor } from "@/ui/kit/look";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type MatchEvent, type MatchInput, type MatchResult, type Position, type Side, type Tactics } from "@/engine/types";
@@ -145,7 +146,7 @@ function useMatchData(world: World, m: NonNullable<Answer["match"]>) {
     const A = clubOf(world, m.away);
     return {
       people: peopleOf(world.clubs),
-      colors: colours(H.color, A.color),
+      colors: colours(teamColor(H), teamColor(A)),
       names: { home: H.name, away: A.name },
     };
   }, [world, m.home, m.away]);
@@ -355,7 +356,7 @@ export function StoredOnline({ world, id, kind = "reprise" }: { world: World; id
   const mySide: Side = data.away === world.myId ? "away" : "home";
   return (
     <main className="page match">
-      <ResultView input={input} result={result} mySide={mySide} names={{ home: H.name, away: A.name }} colors={colours(H.color, A.color)} people={people} kind={kind} />
+      <ResultView input={input} result={result} mySide={mySide} names={{ home: H.name, away: A.name }} colors={colours(teamColor(H), teamColor(A))} people={people} kind={kind} />
     </main>
   );
 }

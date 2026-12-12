@@ -1,0 +1,176 @@
+{
+  "id": "morketid",
+  "name": "Mørketid",
+  "xpPerTier": 150,
+  "tiers": 30,
+  "rewards": [
+    {
+      "id": "s1-f1",
+      "tier": 1,
+      "track": "free",
+      "kind": "badge",
+      "name": "Snøfnugg-merke",
+      "color": "#bae6fd"
+    },
+    {
+      "id": "s1-f3",
+      "tier": 3,
+      "track": "free",
+      "kind": "kit",
+      "name": "Fjordblå",
+      "kitId": "fjordbla"
+    },
+    {
+      "id": "s1-f6",
+      "tier": 6,
+      "track": "free",
+      "kind": "badge",
+      "name": "Fjellmerke",
+      "color": "#93c5fd"
+    },
+    {
+      "id": "s1-f9",
+      "tier": 9,
+      "track": "free",
+      "kind": "kit",
+      "name": "Retro 1-2-1",
+      "kitId": "retro-red"
+    },
+    {
+      "id": "s1-f12",
+      "tier": 12,
+      "track": "free",
+      "kind": "badge",
+      "name": "Ulvemerke",
+      "color": "#94a3b8"
+    },
+    {
+      "id": "s1-f15",
+      "tier": 15,
+      "track": "free",
+      "kind": "kit",
+      "name": "Granskog",
+      "kitId": "granskog"
+    },
+    {
+      "id": "s1-f18",
+      "tier": 18,
+      "track": "free",
+      "kind": "badge",
+      "name": "Lyktemerke",
+      "color": "#fde68a"
+    },
+    {
+      "id": "s1-f21",
+      "tier": 21,
+      "track": "free",
+      "kind": "kit",
+      "name": "Vinterhvit",
+      "kitId": "vinterhvit"
+    },
+    {
+      "id": "s1-f24",
+      "tier": 24,
+      "track": "free",
+      "kind": "badge",
+      "name": "Isbre-merke",
+      "color": "#e2e8f0"
+    },
+    {
+      "id": "s1-f27",
+      "tier": 27,
+      "track": "free",
+      "kind": "kit",
+      "name": "Skifer",
+      "kitId": "skifer"
+    },
+    {
+      "id": "s1-f30",
+      "tier": 30,
+      "track": "free",
+      "kind": "kit",
+      "name": "Nordlys",
+      "kitId": "nordlys"
+    },
+    {
+      "id": "s1-p2",
+      "tier": 2,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Mørketid borte",
+      "kitId": "morketid-away"
+    },
+    {
+      "id": "s1-p5",
+      "tier": 5,
+      "track": "premium",
+      "kind": "badge",
+      "name": "Polarmerke",
+      "color": "#a78bfa"
+    },
+    {
+      "id": "s1-p8",
+      "tier": 8,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Kobber",
+      "kitId": "kobber"
+    },
+    {
+      "id": "s1-p11",
+      "tier": 11,
+      "track": "premium",
+      "kind": "badge",
+      "name": "Stjernemerke",
+      "color": "#fcd34d"
+    },
+    {
+      "id": "s1-p14",
+      "tier": 14,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Polarnatt",
+      "kitId": "polarnatt"
+    },
+    {
+      "id": "s1-p17",
+      "tier": 17,
+      "track": "premium",
+      "kind": "badge",
+      "name": "Kompassmerke",
+      "color": "#5eead4"
+    },
+    {
+      "id": "s1-p20",
+      "tier": 20,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Havdyp",
+      "kitId": "havdyp"
+    },
+    {
+      "id": "s1-p23",
+      "tier": 23,
+      "track": "premium",
+      "kind": "badge",
+      "name": "Nordlysmerke",
+      "color": "#6ee7b7"
+    },
+    {
+      "id": "s1-p26",
+      "tier": 26,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Rosenrød",
+      "kitId": "rosenrod"
+    },
+    {
+      "id": "s1-p29",
+      "tier": 29,
+      "track": "premium",
+      "kind": "kit",
+      "name": "Midnattsol",
+      "kitId": "midnattsol"
+    }
+  ]
+}

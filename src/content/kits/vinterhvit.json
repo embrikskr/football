@@ -1,0 +1,19 @@
+{
+  "id": "vinterhvit",
+  "name": "Vinterhvit",
+  "outfield": {
+    "shirt": "#eef1f5",
+    "trim": "#22324f",
+    "shorts": "#22324f",
+    "socks": "#eef1f5",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#e58a43",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#e58a43",
+    "boots": "#111318",
+    "gloves": "#22324f"
+  }
+}

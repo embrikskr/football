@@ -190,3 +190,14 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 - Alle medlemmer ser alt i klubben. Serveren sjekker rollen før hver endring.
 - Profil viser når hvert medlem sist var inne.
 - Treningsligaen i nettleseren har bare én manager.
+
+## Sesongpass (valgte standarder)
+
+- Ett pass per sesong, 30 nivåer, 150 XP per nivå. Første pass heter Mørketid. Nye pass er JSON-filer i `src/content/pass/`, drakter i `src/content/kits/`.
+- XP kommer bare fra å spille: 40 for en kamp, 40 for seier, 15 for uavgjort, 3 per mål (høyst 10 mål per kamp). Cupkamper gir 60, og 40 ekstra for seier.
+- Tre ukeoppdrag hver uke (150 til 250 XP), for eksempel «Vinn med under 45 % ballbesittelse» eller «Slå et lag som er sterkere på papiret». De belønner taktikk, ikke tid brukt.
+- En vanlig sesong gir rundt nivå 18. En god sesong med oppdragene fullført gir nivå 30.
+- Gratis-sporet gir 6 drakter og 5 merker. Belønningene låses opp av seg selv og beholdes for alltid.
+- Klubben kan ta i bruk en drakt og et merke. Drakten vises på klubbsiden og i kampene, i 2D og 3D. Alle medlemmer kan bytte.
+- Premium-sporet vises, men kan ikke kjøpes. Det slås på når du har bestemt betaling (Stripe).
+- Ingenting i passet påvirker kampene. Det er sjekket i testene.

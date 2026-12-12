@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { countdown, dayLabel, nextKickoff } from "./time";
-import { cup, liveNow, seasonPass } from "@/ui/mock/club";
+import { cup, liveNow } from "@/ui/mock/club";
+import { passFor, tierOf } from "@/game/pass";
 import { nf, useNow } from "@/ui/kit/ui";
 import { club as clubOf, computeTable, myClub, myFixture } from "@/game/league";
 import { tacticSummary } from "@/game/players";
@@ -128,22 +129,25 @@ function Cup({ now }: { now: Date | null }) {
   );
 }
 
-function Pass() {
-  const pct = (seasonPass.xp / seasonPass.xpForNext) * 100;
+function Pass({ world }: { world: World }) {
+  const me = myClub(world);
+  const xp = me.pass?.season === world.season ? me.pass.xp : 0;
+  const lvl = tierOf(xp, world.season);
+  const done = lvl.tier >= lvl.max;
   return (
     <Link href="/pass" className="hcard">
       <div className="hcard__top">
         <span>Sesongpass</span>
-        <span>{seasonPass.daysLeft} dager igjen</span>
+        <span>{passFor(world.season).name}</span>
       </div>
       <div className="big">
-        {seasonPass.tier}
-        <small>/ {seasonPass.maxTier}</small>
+        {lvl.tier}
+        <small>/ {lvl.max}</small>
       </div>
       <div className="meter meter--accent" aria-hidden>
-        <span style={{ width: `${pct}%` }} />
+        <span style={{ width: `${done ? 100 : (lvl.into / lvl.need) * 100}%` }} />
       </div>
-      <div className="hcard__foot">{seasonPass.xpForNext - seasonPass.xp} XP til neste nivå</div>
+      <div className="hcard__foot">{done ? "Alt er låst opp" : `${lvl.need - lvl.into} XP til neste nivå`}</div>
     </Link>
   );
 }
@@ -178,7 +182,7 @@ export function HubScreen() {
         <LastMatch world={world} />
         <TableSpot world={world} />
         <Cup now={now} />
-        <Pass />
+        <Pass world={world} />
       </section>
     </main>
   );
