@@ -1,0 +1,19 @@
+{
+  "id": "skifer",
+  "name": "Skifer",
+  "outfield": {
+    "shirt": "#3c4452",
+    "trim": "#ff9b45",
+    "shorts": "#2a3039",
+    "socks": "#3c4452",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#7dd3fc",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#7dd3fc",
+    "boots": "#111318",
+    "gloves": "#ff9b45"
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleNote } from "./Members";
 import { useEffect, useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { Panel, Segmented, Slider, Sticker, Toggle } from "@/ui/kit/ui";
@@ -85,6 +86,7 @@ export function TaktikkScreen() {
 
   return (
     <main className="page taktikk">
+      <RoleNote action="saveTactics" what="trener og eier" />
       <Panel eyebrow={opp ? `Mot ${opp.name} · ${when}` : "Taktikk"} title="Taktikk" className="tk__left rise">
         <span className="eyebrow tk__label">Formasjon</span>
         <div className="formations">

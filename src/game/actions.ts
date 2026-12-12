@@ -6,6 +6,7 @@
 import type { Tactics } from "@/engine/types";
 import { canList, listPlayer, placeBid } from "./market";
 import { cleanOrders } from "./orders";
+import { rewardById } from "./pass";
 import { setRole } from "./players";
 import { FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL } from "./training";
 import { book, type Facility, type Focus, type Intensity, type SquadRole, type TacticRule, type World } from "./types";
@@ -18,7 +19,8 @@ export type Action =
   | { type: "bid"; auctionId: string; amount: number }
   | { type: "setTraining"; intensity: Intensity }
   | { type: "setFocus"; playerId: string; focus: Focus }
-  | { type: "build"; kind: Facility };
+  | { type: "build"; kind: Facility }
+  | { type: "equip"; slot: "kit" | "badge"; rewardId: string | null };
 
 export interface ActionResult {
   world: World;
@@ -94,6 +96,18 @@ export function applyAction(w: World, a: Action): ActionResult {
       const readyAfterRound = Math.min(next.round + BUILD_ROUNDS - 1, 17);
       c.facilities = { ...facilitiesOf(c), project: { kind: a.kind, level: level.level, season: next.season, readyAfterRound } };
       return { world: next, ok: true, message: `${FACILITY_LABEL[a.kind]} nivå ${level.level} er påbegynt. Ferdig om ${BUILD_ROUNDS} kampdager.` };
+    }
+    case "equip": {
+      if (a.slot !== "kit" && a.slot !== "badge") return { world: w, ok: false, message: "Ukjent plass." };
+      const r = a.rewardId ? rewardById(a.rewardId) : null;
+      if (a.rewardId && (!r || r.kind !== a.slot || !me.cosmetics?.owned?.includes(a.rewardId))) return { world: w, ok: false, message: "Klubben har ikke denne belønningen ennå." };
+      const next = structuredClone(w);
+      const c = next.clubs.find((x) => x.id === next.myId)!;
+      const cos = { owned: c.cosmetics?.owned ?? [], ...(c.cosmetics?.kit ? { kit: c.cosmetics.kit } : {}), ...(c.cosmetics?.badge ? { badge: c.cosmetics.badge } : {}) };
+      if (a.rewardId) cos[a.slot] = a.rewardId;
+      else delete cos[a.slot];
+      c.cosmetics = cos;
+      return { world: next, ok: true, message: r ? `${r.name} er tatt i bruk.` : a.slot === "kit" ? "Tilbake til klubbens egen drakt." : "Merket er fjernet." };
     }
     case "bid": {
       const r = placeBid(w, a.auctionId, Math.round(a.amount));

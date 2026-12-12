@@ -1,0 +1,19 @@
+{
+  "id": "rosenrod",
+  "name": "Rosenrød",
+  "outfield": {
+    "shirt": "#9f1d4a",
+    "trim": "#fde2ea",
+    "shorts": "#fde2ea",
+    "socks": "#9f1d4a",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#0ea5e9",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#0ea5e9",
+    "boots": "#111318",
+    "gloves": "#fde2ea"
+  }
+}

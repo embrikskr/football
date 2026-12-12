@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club } from "@/ui/mock/club";
 import { myClub } from "@/game/league";
 import { normaliseRoles, POS_LABEL } from "@/game/players";
 import { TRAINING } from "@/ui/match/setup";
 import { useWorld } from "@/ui/state/world";
-import { kits } from "@/ui/mock/content";
+import { kitOf, teamColor } from "@/ui/kit/look";
 import { Crest, Portrait } from "@/ui/kit/art";
 import { AiBadge, Panel, SkillBadge, Sticker } from "@/ui/kit/ui";
 import { useGame } from "@/ui/state/game";
@@ -24,7 +23,8 @@ export function TreningScreen() {
   const { world } = useWorld();
   const o = OPPONENTS[opp]!;
   const starters = normaliseRoles(myClub(world).players, world.round).filter((p) => p.role === "start");
-  const kit = kits[club.kitId]!;
+  const me = myClub(world);
+  const kit = kitOf(me);
   const avg = Math.round(starters.reduce((s, p) => s + p.skill, 0) / starters.length);
 
   return (
@@ -59,8 +59,8 @@ export function TreningScreen() {
         <section className="matchup rise">
           <div className="tex-rays" />
           <div className="matchup__team">
-            <Crest short={club.short} primary={club.colors.primary} secondary={club.colors.secondary} size={110} />
-            <b className="display display--l">{club.name}</b>
+            <Crest short={me.short} primary={teamColor(me)} size={110} />
+            <b className="display display--l">{me.name}</b>
             <span>
               Snitt <SkillBadge value={avg} size="s" />
             </span>

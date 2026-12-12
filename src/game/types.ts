@@ -59,6 +59,8 @@ export interface SquadPlayer {
   dev?: Partial<Record<keyof Ratings, number>>;
   /** Skill points gained this season, shown in the squad screen. */
   seasonGrowth?: number;
+  /** Time at this club, counted at each season's end. */
+  career?: { seasons: number; games: number; goals: number };
 }
 
 export type ManagerKind = "me" | "habit" | "smart";
@@ -96,7 +98,7 @@ export interface Facilities {
   project?: { kind: Facility; level: number; season: number; readyAfterRound: number };
 }
 
-export type LedgerKind = "tickets" | "sponsor" | "tv" | "prize" | "wages" | "upkeep" | "build" | "sale" | "purchase";
+export type LedgerKind = "tickets" | "sponsor" | "tv" | "prize" | "wages" | "upkeep" | "build" | "sale" | "purchase" | "support";
 
 export interface LedgerEntry {
   season: number;
@@ -105,6 +107,89 @@ export interface LedgerEntry {
   kind: LedgerKind;
   amount: number;
   note?: string;
+}
+
+/** Owner: everything. Coach: tactics, squad, training, live orders. Director: market and facilities. */
+export type ClubRole = "owner" | "coach" | "director";
+
+export interface Member {
+  /** Signed-in user id. Server only: the browser sees publicMembers(). */
+  user: string;
+  name: string;
+  role: ClubRole;
+  /** Season the member joined. */
+  since: number;
+  /** Last time the member opened the game, ms since epoch. */
+  seen?: number;
+}
+
+/** A member as the browser sees it. */
+export interface PublicMember {
+  id: string;
+  name: string;
+  role: ClubRole;
+  since: number;
+  me: boolean;
+  seen?: number;
+}
+
+export type QuestKind = "wins" | "goals" | "tight" | "lowPossession" | "underdog" | "formations" | "cup";
+
+export interface Quest {
+  kind: QuestKind;
+  target: number;
+  xp: number;
+  progress: number;
+  /** Formations already won with (for "formations"). */
+  seen?: string[];
+}
+
+/** The club's season pass for one season. */
+export interface ClubPass {
+  season: number;
+  xp: number;
+  /** Week of the current quests, 0..3; -1 before the first match. */
+  week: number;
+  quests: Quest[];
+}
+
+export interface Honour {
+  season: number;
+  kind: "league" | "cup" | "promotion";
+  name: string;
+  detail?: string;
+}
+
+export interface CupTie {
+  id: string;
+  home: string;
+  away: string;
+  score?: [number, number];
+  /** Penalty shootout after a draw. */
+  pens?: [number, number];
+  winner?: string;
+  scorers?: Scorer[];
+  motm?: { id: string; name: string; club: string };
+  replay?: StoredReplay;
+  /** Online: the replay is kept on the server. */
+  stored?: boolean;
+}
+
+export interface CupRound {
+  name: string;
+  ties: CupTie[];
+  done: boolean;
+  /** Online: kickoff, ms since epoch. */
+  kickoff?: number;
+}
+
+export interface CupState {
+  name: string;
+  season: number;
+  /** Club ids, strongest first. Seeds 1-6 skip the first round. */
+  seeded: string[];
+  rounds: CupRound[];
+  winner?: string;
 }
 
 export interface Club {
@@ -124,6 +209,26 @@ export interface Club {
   cash?: number;
   /** Signed-in owner of a human club (server only). */
   owner?: string;
+  /** Everyone who runs the club, with roles (server only; see World.me). */
+  members?: Member[];
+  /** Titles won: league, cup, promotion. */
+  honours?: Honour[];
+  /** One line per finished season. Human clubs only. */
+  career?: { season: number; division: number; position: number; w: number; d: number; l: number; gf: number; ga: number }[];
+  /** Hall of fame: players who retired after a long time at the club. */
+  legends?: { name: string; pos: Pos; seasons: number; games: number; goals: number; retired: number }[];
+  /** Season pass progress. Human clubs only. */
+  pass?: ClubPass;
+  /** Rewards the club owns (kept across seasons) and what it wears. Looks only. */
+  cosmetics?: { owned: string[]; kit?: string; badge?: string };
+  /** Online: the club sits out this season (asked for during the season before). */
+  pause?: { season: number };
+  /** Relegation support: extra income per round in the season after a relegation. */
+  support?: { season: number; perRound: number };
+  /** Rounds in a row the club has ended with negative cash. */
+  minusRounds?: number;
+  /** Open invite code and the role it gives (server only; the owner sees it in World.me). */
+  invite?: { code: string; role: ClubRole };
   /** Stadium and training ground. Missing means level 1 of both. */
   facilities?: Facilities;
   /** Recent money in and out for a human club, newest last. */
@@ -204,6 +309,10 @@ export interface World {
   news: News[];
   /** Ids of matches the manager has watched, so the hub can show "new result". */
   history: { season: number; division: number; position: number }[];
+  /** This season's cup. Missing in saves from before the cup existed. */
+  cup?: CupState;
+  /** Online: who is looking, their role and the club's members. Missing in the local game. */
+  me?: { role: ClubRole; name: string; members: PublicMember[]; invite?: { code: string; role: ClubRole } };
 }
 
 export const ROUNDS = 18;

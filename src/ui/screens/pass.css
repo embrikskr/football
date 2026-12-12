@@ -341,3 +341,15 @@ button.reward:hover {
     grid-row: 1;
   }
 }
+.pass__how {
+  margin: 14px 0 0;
+}
+.reward.is-worn {
+  border-color: var(--accent);
+}
+.reward.is-worn .reward__kind {
+  color: var(--accent);
+}
+.reward:not(.is-unlocked) .reward__art {
+  opacity: 0.55;
+}

@@ -63,7 +63,7 @@ export interface LiveMatch {
 }
 
 export type LiveAnswer =
-  | { status: "waiting"; kickoffAt: number | null; now: number; round: number; match?: LiveMatch; others?: OtherScore[]; world?: World; league?: LeagueMeta }
+  | { status: "waiting"; kickoffAt: number | null; now: number; round: number; cup?: boolean; match?: LiveMatch; others?: OtherScore[]; world?: World; league?: LeagueMeta }
   | { status: "live" | "finished"; match: LiveMatch; others: OtherScore[]; world: World; league: LeagueMeta };
 
 export interface OtherScore {
@@ -95,9 +95,26 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
   return json as T;
 }
 
+export interface PausedInfo {
+  name: string;
+  short: string;
+  color: string;
+  division: number;
+  wasDivision: number;
+  reason: "pause" | "inactive";
+  since: number;
+  owner: boolean;
+  mode: "normal" | "test";
+}
+
 export const api = {
-  me: () => call<WorldAnswer | { needsClub: true }>("me"),
-  create: (c: { name: string; short: string; color: string; mode: "normal" | "test" }) => call<WorldAnswer>("create", c),
+  me: () => call<WorldAnswer | { needsClub: true } | { paused: PausedInfo }>("me"),
+  pause: (on: boolean) => call<WorldAnswer & { ok: boolean; message: string }>("pause", { on }),
+  resume: () => call<WorldAnswer>("resume"),
+  create: (c: { name: string; short: string; color: string; mode: "normal" | "test"; managerName: string }) => call<WorldAnswer>("create", c),
+  join: (code: string, managerName: string) => call<WorldAnswer>("join", { code, managerName }),
+  invite: (role: "coach" | "director") => call<WorldAnswer & { ok: boolean; message: string }>("invite", { role }),
+  member: (op: "role" | "remove", target: string, role?: string) => call<(WorldAnswer & { ok: boolean; message: string }) | { left: true }>("member", { op, target, role }),
   act: (payload: Action) => call<WorldAnswer & { ok: boolean; message: string }>("act", { payload }),
   live: () => call<LiveAnswer>("live"),
   order: (command: LiveMine["pending"][number]["command"]) => call<LiveAnswer>("order", { command }),

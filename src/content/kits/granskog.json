@@ -1,0 +1,19 @@
+{
+  "id": "granskog",
+  "name": "Granskog",
+  "outfield": {
+    "shirt": "#1f5f3f",
+    "trim": "#d9e4dc",
+    "shorts": "#1b2a22",
+    "socks": "#1f5f3f",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#e58a43",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#e58a43",
+    "boots": "#111318",
+    "gloves": "#d9e4dc"
+  }
+}

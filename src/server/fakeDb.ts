@@ -4,16 +4,16 @@
  */
 type Row = Record<string, unknown>;
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-const KEYS: Record<string, string> = { leagues: "id", memberships: "user_id", matches: "id", match_orders: "id" };
+const KEYS: Record<string, string> = { leagues: "id", memberships: "user_id", matches: "id", match_orders: "id", invites: "code", parked: "club_id" };
 
 export function fakeDb(users: Record<string, string> = {}) {
-  const tables: { leagues: Row[]; memberships: Row[]; matches: Row[]; match_orders: Row[] } = { leagues: [], memberships: [], matches: [], match_orders: [] };
+  const tables: Record<"leagues" | "memberships" | "matches" | "match_orders" | "invites" | "parked", Row[]> = { leagues: [], memberships: [], matches: [], match_orders: [], invites: [], parked: [] };
   let serial = 0;
   let clock = 0;
 
   class Query implements PromiseLike<{ data: unknown; error: { message: string } | null }> {
     private filters: ((r: Row) => boolean)[] = [];
-    private op: "select" | "insert" | "update" | "upsert" = "select";
+    private op: "select" | "insert" | "update" | "upsert" | "delete" = "select";
     private payload: Row[] | Row = [];
     private ignoreDup = false;
     private sort?: { col: string; asc: boolean };
@@ -60,6 +60,10 @@ export function fakeDb(users: Record<string, string> = {}) {
       this.ignoreDup = !!o.ignoreDuplicates;
       return this;
     }
+    delete() {
+      this.op = "delete";
+      return this;
+    }
     update(patch: Row) {
       this.op = "update";
       this.payload = patch;
@@ -71,7 +75,8 @@ export function fakeDb(users: Record<string, string> = {}) {
       const match = (r: Row) => this.filters.every((f) => f(r));
       if (this.op === "insert" || this.op === "upsert") {
         for (const raw of this.payload as Row[]) {
-          const r: Row = { version: this.table === "leagues" ? 0 : undefined, finished: false, done: false, ai: {}, created_at: ++clock, ...copy(raw) };
+          const defaults: Row = this.table === "leagues" ? { version: 0, finished: false } : this.table === "matches" ? { done: false, ai: {} } : {};
+          const r: Row = { ...defaults, created_at: ++clock, ...copy(raw) };
           if (this.table === "match_orders") r.id = ++serial;
           const existing = t.findIndex((x) => x[key] === r[key]);
           if (existing >= 0) {
@@ -79,6 +84,11 @@ export function fakeDb(users: Record<string, string> = {}) {
             if (!this.ignoreDup) t[existing] = { ...t[existing], ...r };
           } else t.push(r);
         }
+        return { data: null, error: null };
+      }
+      if (this.op === "delete") {
+        const keep = t.filter((r) => !match(r));
+        t.splice(0, t.length, ...keep);
         return { data: null, error: null };
       }
       if (this.op === "update") {
@@ -105,7 +115,7 @@ export function fakeDb(users: Record<string, string> = {}) {
     tables,
     from: (table: string) => new Query(table),
     auth: {
-      getUser: async (token: string) => (users[token] ? { data: { user: { id: users[token] } }, error: null } : { data: { user: null }, error: { message: "bad token" } }),
+      getUser: async (token: string) => (users[token] ? { data: { user: { id: users[token], email: `${token}@example.com` } }, error: null } : { data: { user: null }, error: { message: "bad token" } }),
     },
   };
 }

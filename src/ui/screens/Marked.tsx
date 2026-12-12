@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleNote } from "./Members";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { icons } from "@/ui/hub/icons";
@@ -137,6 +138,7 @@ export function MarkedScreen() {
 
   return (
     <main className="page marked">
+      <RoleNote action="bid" what="sportssjef og eier" />
       <div className="page__head">
         <div>
           <span className="eyebrow">Auksjon i 24 timer · Kun spillpenger</span>

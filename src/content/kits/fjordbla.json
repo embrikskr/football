@@ -1,0 +1,19 @@
+{
+  "id": "fjordbla",
+  "name": "Fjordblå",
+  "outfield": {
+    "shirt": "#2b6cb0",
+    "trim": "#e9ebee",
+    "shorts": "#e9ebee",
+    "socks": "#2b6cb0",
+    "boots": "#111318"
+  },
+  "keeper": {
+    "shirt": "#f2c14e",
+    "trim": "#111318",
+    "shorts": "#111318",
+    "socks": "#f2c14e",
+    "boots": "#111318",
+    "gloves": "#e9ebee"
+  }
+}

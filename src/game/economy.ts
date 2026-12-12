@@ -191,4 +191,13 @@ export const LEDGER_LABEL: Record<import("./types").LedgerKind, string> = {
   build: "Utbygging",
   sale: "Salg av spillere",
   purchase: "Kjøp av spillere",
+  support: "Overgangsstøtte",
 };
+
+/** Rounds in a row with negative cash before the dearest player is put up for sale. */
+export const MINUS_ROUNDS = 7;
+
+/** Relegation support: half the drop in income, spread over the next season's rounds. */
+export function relegationSupport(from: number, to: number): number {
+  return Math.max(0, Math.round((incomeFor(from) - incomeFor(to)) / 2 / 18));
+}

@@ -119,11 +119,8 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 ## 7. Det som ikke er bygget ennå
 
 - Overføre treningsligaen fra nettleseren til en online klubb.
-- Varsler (e-post eller push) før avspark.
-- Cup og turneringer på lørdager.
-- Klubb med flere medlemmer og roller.
-- Pause av klubb.
-- Battle pass, kjøp og skins.
+- Varsler på e-post eller push før avspark. I spillet viser bjella siste nytt.
+- Kjøp av premium-sporet i sesongpasset.
 
 ## 8. Online liga (bygget)
 
@@ -180,3 +177,58 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 5. **Fem nivåer** på stadion og treningsanlegg. Ett prosjekt om gangen, 3 kampdager byggetid, betales ved start.
 6. **Vedlikehold** trekkes hver kampdag og teller mot lønnstaket.
 7. **Premiepenger** etter plassering, betales ved sesongslutt. KI-klubber får ingenting.
+
+## Klubb med flere medlemmer (valgte standarder)
+
+- Tre roller: **Eier** (alt, også medlemmer, invitasjoner og pause), **Trener** (taktikk, laguttak, trening og bytter under kamp) og **Sportssjef** (overgangsmarked og anlegg).
+- Eieren lager en invitasjonskode under Profil og velger rollen den gir. Koden virker én gang. En ny kode gjør den gamle ugyldig.
+- Den som blir med, logger inn, velger «Har en kode» og skriver inn koden og navnet sitt.
+- Opptil fem medlemmer per klubb. Eieren kan endre roller, gi bort eierskapet og fjerne medlemmer. Andre kan forlate klubben selv.
+- Alle medlemmer ser alt i klubben. Serveren sjekker rollen før hver endring.
+- Profil viser når hvert medlem sist var inne.
+- Treningsligaen i nettleseren har bare én manager.
+
+## Sesongpass (valgte standarder)
+
+- Ett pass per sesong, 30 nivåer, 150 XP per nivå. Første pass heter Mørketid. Nye pass er JSON-filer i `src/content/pass/`, drakter i `src/content/kits/`.
+- XP kommer bare fra å spille: 40 for en kamp, 40 for seier, 15 for uavgjort, 3 per mål (høyst 10 mål per kamp). Cupkamper gir 60, og 40 ekstra for seier.
+- Tre ukeoppdrag hver uke (150 til 250 XP), for eksempel «Vinn med under 45 % ballbesittelse» eller «Slå et lag som er sterkere på papiret». De belønner taktikk, ikke tid brukt.
+- En vanlig sesong gir rundt nivå 18. En god sesong med oppdragene fullført gir nivå 30.
+- Gratis-sporet gir 6 drakter og 5 merker. Belønningene låses opp av seg selv og beholdes for alltid.
+- Klubben kan ta i bruk en drakt og et merke. Drakten vises på klubbsiden og i kampene, i 2D og 3D. Alle medlemmer kan bytte.
+- Premium-sporet vises, men kan ikke kjøpes. Det slås på når du har bestemt betaling (Stripe).
+- Ingenting i passet påvirker kampene. Det er sjekket i testene.
+
+## Fjordcupen (valgte standarder)
+
+- Hver liga har sin egen cup med alle ti klubbene, også KI-klubbene. Den spilles på lørdager: etter runde 5, 10 og 15, og finalen etter siste ligarunde.
+- Klubbene seedes etter styrken på startfemmeren før sesongen. De seks sterkeste står over første runde. De fire svakeste møtes, og vinnerne går til kvartfinalen mot seed 1 og 2. Den svakeste klubben har hjemmebane.
+- Uavgjort går rett til straffer: fem hver, deretter én og én. Sjansen per straffe kommer fra skytterens avslutning mot keeperens ferdighet, og resultatet er alltid det samme for samme kamp.
+- Cupkampen bruker form som en vanlig kamp. Etterpå er det helg: de som spilte henter 12 %, de andre 35 %.
+- Vinneren får pokalen i troféskapet og 8 % av divisjonens sesonginntekt i spillpenger. Finalisten får 4 %. KI-klubber får aldri premier.
+- Cupkamper gir XP i sesongpasset, og noen uker er det et ukeoppdrag for å spille en cupkamp.
+- **Treningsligaen:** cupkampen din kommer før neste ligarunde. Cuprunder du ikke er med i, spilles av seg selv.
+- **Online:** testligaen holder av et ekstra tidsrom på 10 minutter etter runde 5, 10, 15 og 18. Vanlig liga spiller cupen lørdag kl. 13:00. Sesongen er ferdig først når finalen er spilt.
+- Turneringer med pengepremier (ekte penger) venter. De krever regler for premier, aldersgrense og identitetssjekk.
+
+## Profil, historikk og æresgalleri (valgte standarder)
+
+- Profil viser navnet ditt i klubben, rollen, nivået i sesongpasset og klubbens samlede ligarekord (alle sesonger pluss den som spilles).
+- Troféskapet fylles av seg selv: seriemester (1. plass), opprykk og Fjordcupen.
+- En spiller som legger opp etter minst tre sesonger i klubben kommer i æresgalleriet med sesonger, kamper og mål.
+- Tabellen «Sesonger» viser divisjon, plass, rekord og mål for hver ferdige sesong.
+- Bjella øverst viser siste nytt fra klubben. Prikken betyr at noe er nytt siden sist du så.
+
+## Pause (valgte standarder)
+
+- Bare online klubber. Eieren slår på pause under Profil når som helst i sesongen. Den gjelder neste sesong og kan angres til sesongen er ferdig.
+- Når sesongen er over, tas klubben ut av ligasystemet og fryses: ingen kamper, aldring, lønn eller marked.
+- Eieren henter klubben tilbake med «Kom tilbake nå» under Logg inn. Klubben går inn i neste liga som ikke har startet, i stedet for en KI-klubb.
+- Plassen i divisjonen holdes i én måned. Deretter går klubben én divisjon ned per ekstra måned, aldri lavere enn divisjon 5.
+- Har ingen i klubben logget inn på 30 dager når sesongen er over, settes klubben på pause av seg selv.
+
+## Økonomi i minus og nedrykk (valgte standarder)
+
+- En klubb i minus kan ikke by, fordi budet må dekkes av kassa.
+- Etter 7 kampdager på rad i minus legges den beste spilleren ut på auksjon (aldri eneste keeper, og bare hvis stallen har mer enn 8).
+- Ved nedrykk får klubben overgangsstøtte i én sesong: halve forskjellen i inntekt mellom divisjonene, fordelt på kampdagene.

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { cup } from "@/ui/mock/club";
-import { Crest, Trophy } from "@/ui/kit/art";
+import { Crest } from "@/ui/kit/art";
+import { cupDue, finishLocal } from "@/game/cup";
+import { CupNext, CupPanel } from "./Cup";
 import { AiBadge, Panel, Segmented, Sticker } from "@/ui/kit/ui";
 import { club as clubOf, computeTable, finishRound, myFixture, startNextSeason, type TableRow } from "@/game/league";
 import { dayLabel, roundDate } from "@/game/schedule";
@@ -115,7 +116,7 @@ export function LigaScreen() {
   const onlineLive = !!kickAt && now >= kickAt;
 
   const simulate = () => {
-    setWorld(finishRound(world));
+    setWorld(finishLocal(world, (w) => finishRound(w)));
   };
 
   return (
@@ -147,7 +148,9 @@ export function LigaScreen() {
         </Panel>
 
         <div className="liga__side">
-          {over ? (
+          {!online && cupDue(world) >= 0 ? (
+            <CupNext />
+          ) : over ? (
             <section className="nextm rise">
               <Sticker tone="white">Sesongen er ferdig</Sticker>
               <b className="nextm__names">{myPos}. plass</b>
@@ -260,14 +263,7 @@ export function LigaScreen() {
             </div>
           </Panel>
 
-          <section className="cupbox rise">
-            <Trophy size={70} />
-            <div>
-              <Sticker tone="white">{cup.kind}</Sticker>
-              <h3 className="display display--l">{cup.name}</h3>
-              <p className="small">Lørdag 13:00 · Kommer: cup og turneringer er neste steg</p>
-            </div>
-          </section>
+          <CupPanel />
         </div>
       </div>
     </main>

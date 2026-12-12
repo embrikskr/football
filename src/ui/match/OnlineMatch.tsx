@@ -1,5 +1,6 @@
 "use client";
 
+import { teamColor } from "@/ui/kit/look";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type MatchEvent, type MatchInput, type MatchResult, type Position, type Side, type Tactics } from "@/engine/types";
@@ -9,6 +10,7 @@ import type { World } from "@/game/types";
 import { api, type LiveAnswer, type LiveMine } from "@/ui/online/api";
 import { kickoffLabel, untilLabel } from "@/ui/online/time";
 import { useWorld } from "@/ui/state/world";
+import { cupTieFor, nextCupRound } from "@/game/cupDraw";
 import { Crest } from "@/ui/kit/art";
 import { Choice, Feed, feedFrom, person, phase, PRESS_SHORT, ResultView, Scoreboard, STYLE_SHORT, TEMPO_SHORT } from "./MatchScreen";
 import { OrdersEditor } from "./Orders";
@@ -85,18 +87,20 @@ export function OnlineMatch() {
   if (a.status === "waiting" || !a.match) {
     const kick = a.match?.kickoffAt ?? ("kickoffAt" in a ? a.kickoffAt : null) ?? online?.league.kickoffs[w.round] ?? null;
     const now = a.match?.now ?? ("now" in a ? a.now : Date.now() + (online?.offset ?? 0));
-    return <Waiting world={w} kickoffAt={kick} serverNow={now} at={a.at} />;
+    return <Waiting world={w} kickoffAt={kick} serverNow={now} at={a.at} cup={"cup" in a && !!a.cup} />;
   }
   return <Live world={w} answer={a} send={send} err={err} />;
 }
 
-function Waiting({ world, kickoffAt, serverNow, at }: { world: World; kickoffAt: number | null; serverNow: number; at: number }) {
+function Waiting({ world, kickoffAt, serverNow, at, cup }: { world: World; kickoffAt: number | null; serverNow: number; at: number; cup?: boolean }) {
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((x) => x + 1), 1000);
     return () => clearInterval(id);
   }, []);
-  const fx = myFixture(world);
+  const ci = nextCupRound(world);
+  const tie = cup && ci >= 0 ? cupTieFor(world, ci, world.myId) : null;
+  const fx = tie ? { home: tie.home, away: tie.away } : myFixture(world);
   const now = serverNow + (performance.now() - at);
   if (!fx || !kickoffAt) {
     return (
@@ -116,7 +120,9 @@ function Waiting({ world, kickoffAt, serverNow, at }: { world: World; kickoffAt:
   return (
     <main className="page match">
       <section className="panel wait">
-        <span className="eyebrow">Runde {world.round + 1} · avspark {kickoffLabel(kickoffAt)}</span>
+        <span className="eyebrow">
+          {tie ? `${world.cup!.name} · ${world.cup!.rounds[ci]!.name}` : `Runde ${world.round + 1}`} · avspark {kickoffLabel(kickoffAt)}
+        </span>
         <div className="wait__teams">
           <Crest short={H.short} primary={H.color} size={48} />
           <span>
@@ -145,7 +151,7 @@ function useMatchData(world: World, m: NonNullable<Answer["match"]>) {
     const A = clubOf(world, m.away);
     return {
       people: peopleOf(world.clubs),
-      colors: colours(H.color, A.color),
+      colors: colours(teamColor(H), teamColor(A)),
       names: { home: H.name, away: A.name },
     };
   }, [world, m.home, m.away]);
@@ -292,7 +298,7 @@ function Board({ world, answer, t }: { world: World; answer: Answer; t: number }
   const short = (id: string) => clubOf(world, id).short;
   return (
     <div className="round">
-      <span className="eyebrow">Runde {m.round + 1} · direkte</span>
+      <span className="eyebrow">{m.round >= 100 ? `${world.cup?.name ?? "Cup"} · ${world.cup?.rounds[m.round - 100]?.name ?? ""}` : `Runde ${m.round + 1}`} · direkte</span>
       {live.map((x, i) => (
         <div key={x.home} className={`round__m${i === 0 ? " is-mine" : ""}`}>
           <span>{short(x.home)}</span>
@@ -355,7 +361,7 @@ export function StoredOnline({ world, id, kind = "reprise" }: { world: World; id
   const mySide: Side = data.away === world.myId ? "away" : "home";
   return (
     <main className="page match">
-      <ResultView input={input} result={result} mySide={mySide} names={{ home: H.name, away: A.name }} colors={colours(H.color, A.color)} people={people} kind={kind} />
+      <ResultView input={input} result={result} mySide={mySide} names={{ home: H.name, away: A.name }} colors={colours(teamColor(H), teamColor(A))} people={people} kind={kind} />
     </main>
   );
 }

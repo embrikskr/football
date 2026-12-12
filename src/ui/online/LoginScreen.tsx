@@ -7,7 +7,7 @@ import { myClub } from "@/game/league";
 import { Crest } from "@/ui/kit/art";
 import { Panel } from "@/ui/kit/ui";
 import { useWorld } from "@/ui/state/world";
-import { api, onlineAvailable, supabase } from "./api";
+import { api, onlineAvailable, supabase, type PausedInfo } from "./api";
 import { kickoffLabel } from "./time";
 import "./online.css";
 
@@ -27,6 +27,7 @@ export function LoginScreen() {
     );
   }
   if (online) return <Signed />;
+  if (account?.paused) return <PausedClub info={account.paused} onDone={reloadAccount} />;
   if (account?.needsClub) return <NewClub onDone={reloadAccount} />;
   return <EmailStep hasLocal={world.round > 0} />;
 }
@@ -88,6 +89,9 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
   const [short, setShort] = useState("");
   const [color, setColor] = useState(COLORS[0]!);
   const [mode, setMode] = useState<"test" | "normal">("test");
+  const [manager, setManager] = useState("");
+  const [how, setHow] = useState<"new" | "join">("new");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const auto = name
@@ -101,7 +105,8 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
     setBusy(true);
     setErr("");
     try {
-      await api.create({ name: name.trim(), short: (short || auto).trim(), color, mode });
+      if (how === "join") await api.join(code.trim(), manager.trim());
+      else await api.create({ name: name.trim(), short: (short || auto).trim(), color, mode, managerName: manager.trim() });
       await onDone();
       router.push("/");
     } catch (e) {
@@ -111,7 +116,7 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
   };
   return (
     <main className="page login">
-      <Panel eyebrow="Steg 2 av 2" title="Start klubben din" className="login__card rise">
+      <Panel eyebrow="Steg 2 av 2" title={how === "new" ? "Start klubben din" : "Bli med i en klubb"} className="login__card rise">
         <form
           className="login__form"
           onSubmit={(e) => {
@@ -119,6 +124,34 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
             void create();
           }}
         >
+          <div className="modes">
+            <button type="button" className={`mode${how === "new" ? " is-on" : ""}`} onClick={() => setHow("new")}>
+              <b>Ny klubb</b>
+              <small>Du blir eier og kan invitere andre.</small>
+            </button>
+            <button type="button" className={`mode${how === "join" ? " is-on" : ""}`} onClick={() => setHow("join")}>
+              <b>Har en kode</b>
+              <small>Bli med i en venns klubb med invitasjonskoden.</small>
+            </button>
+          </div>
+          <label className="field">
+            <span>Ditt navn i klubben</span>
+            <input className="input" maxLength={20} value={manager} onChange={(e) => setManager(e.target.value)} placeholder="Fornavn" />
+          </label>
+          {how === "join" ? (
+            <>
+              <label className="field">
+                <span>Invitasjonskode</span>
+                <input className="input input--code" required maxLength={9} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD2345" />
+              </label>
+              {err && <p className="login__err">{err}</p>}
+              <button className="btn btn--lime" disabled={busy || code.trim().length < 8}>
+                {busy ? "Blir med …" : "Bli med"}
+              </button>
+              <p className="muted small">Eieren lager koden under Profil. Koden kan brukes én gang og gir deg rollen eieren valgte.</p>
+            </>
+          ) : (
+          <>
           <div className="login__crest">
             <Crest short={short || auto || "?"} primary={color} secondary="#ffffff" size={64} />
           </div>
@@ -156,7 +189,49 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
             {busy ? "Oppretter …" : "Opprett klubb"}
           </button>
           <p className="muted small">Du får en stall på ti spillere og 60 000 i kassa, i divisjon 5. Ledige plasser i ligaen fylles av KI-klubber.</p>
+          </>
+          )}
         </form>
+      </Panel>
+    </main>
+  );
+}
+
+function PausedClub({ info, onDone }: { info: PausedInfo; onDone: () => Promise<void> }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const back = async () => {
+    setBusy(true);
+    try {
+      await api.resume();
+      await onDone();
+      router.push("/");
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <main className="page login">
+      <Panel eyebrow={info.reason === "inactive" ? "Satt på pause etter 30 dager uten innlogging" : "Klubben står over en sesong"} title={info.name} className="login__card rise">
+        <div className="login__crest">
+          <Crest short={info.short} primary={info.color} secondary="#ffffff" size={64} />
+        </div>
+        <p>
+          Klubben er fryst: ingen kamper, aldring, lønn eller marked. {info.division === info.wasDivision ? `Plassen i divisjon ${info.division} holdes.` : `Klubben starter i divisjon ${info.division} når den kommer tilbake (var i divisjon ${info.wasDivision}).`}
+        </p>
+        {info.owner ? (
+          <>
+            {err && <p className="login__err">{err}</p>}
+            <button className="btn btn--lime" disabled={busy} onClick={() => void back()}>
+              {busy ? "Henter klubben …" : "Kom tilbake nå"}
+            </button>
+            <p className="muted small">Klubben går inn i neste liga som ikke har startet, i stedet for en KI-klubb.</p>
+          </>
+        ) : (
+          <p className="muted small">Eieren henter klubben tilbake.</p>
+        )}
       </Panel>
     </main>
   );

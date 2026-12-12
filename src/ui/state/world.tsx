@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { applyAction, type Action } from "@/game/actions";
 import { newWorld } from "@/game/create";
 import type { World } from "@/game/types";
-import { api, supabase, type LeagueMeta } from "@/ui/online/api";
+import { api, supabase, type LeagueMeta, type PausedInfo } from "@/ui/online/api";
 
 /**
  * The game state. Two modes:
@@ -27,6 +27,8 @@ export interface OnlineInfo {
 export interface Account {
   email: string;
   needsClub: boolean;
+  /** The online club sits out a season. */
+  paused?: PausedInfo;
 }
 
 interface WorldCtx {
@@ -112,6 +114,9 @@ export function WorldProvider({ children }: { children: ReactNode }) {
       if ("needsClub" in me) {
         setAccount({ email: user.email ?? "", needsClub: true });
         if (isOnline.current || !world) goLocal();
+      } else if ("paused" in me) {
+        setAccount({ email: user.email ?? "", needsClub: false, paused: me.paused });
+        if (isOnline.current || !world) goLocal();
       } else {
         setAccount({ email: user.email ?? "", needsClub: false });
         takeAnswer(me);
@@ -140,7 +145,7 @@ export function WorldProvider({ children }: { children: ReactNode }) {
       api
         .me()
         .then((me) => {
-          if (!("needsClub" in me)) takeAnswer(me);
+          if ("world" in me) takeAnswer(me);
         })
         .catch(() => {});
     }, 20_000);

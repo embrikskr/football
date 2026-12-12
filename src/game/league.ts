@@ -2,14 +2,17 @@ import { prepareTeam, smartController, teamStrength } from "@/engine/ai";
 import { createRng } from "@/engine/rng";
 import { simulateMatch, type Controller } from "@/engine/simulate";
 import type { MatchInput, MatchResult, Side, TeamInput } from "@/engine/types";
-import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, prizeFor, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
+import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, MINUS_ROUNDS, prizeFor, relegationSupport, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
 import { manOfTheMatch, matchGrades } from "./grades";
 import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
-import { resolveAuctions } from "./market";
+import { listPlayer, resolveAuctions } from "./market";
 import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
-import { book, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
+import { awardMatch, factsFor, weekOf } from "./pass";
+import { newCup, playsCupWeek } from "./cupDraw";
+import { addSeasonToCareer, closeSeason, retire } from "./career";
+import { book, clubCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
   id: string;
@@ -168,6 +171,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   const records: MatchRecord[] = [];
   const playedIds = new Set<string>();
   const minutes: Record<string, number> = {};
+  const all: { input: MatchInput; result: MatchResult }[] = [...played];
   for (const p of played) {
     records.push(recordMatch(next, round, p.input, p.result, true));
     Object.assign(minutes, minutesShare(p.input, p.result));
@@ -177,6 +181,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     if (done.has(`${h}-${a}`)) continue;
     const { input, controllers } = leagueMatch(next, round, h, a);
     const result = simulateMatch(input, controllers);
+    all.push({ input, result });
     records.push(recordMatch(next, round, input, result, true));
     Object.assign(minutes, minutesShare(input, result));
     for (const s of ["home", "away"] as const) input[s].players.forEach((x) => playedIds.add(x.id));
@@ -215,10 +220,13 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
       crowds[c.id] = g.crowd;
       book(next, c.id, "tickets", g.money, `${g.crowd.toLocaleString("nb-NO")} tilskuere`);
     }
+    if (c.support?.season === next.season) book(next, c.id, "support", c.support.perRound);
     book(next, c.id, "wages", -Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
     book(next, c.id, "upkeep", -upkeepPerRound(c));
+    c.minusRounds = clubCash(next, c.id) < 0 ? (c.minusRounds ?? 0) + 1 : 0;
   }
   const buildNews = finishProjects(next, round);
+  const passNews = awardRound(next, all, round, false);
 
   const mine = records.find((r) => r.home === next.myId || r.away === next.myId);
   const news: News[] = [];
@@ -240,14 +248,48 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     });
   }
   if (mine && crowds[next.myId]) news[0]!.detail = `${news[0]!.detail ? `${news[0]!.detail} · ` : ""}${crowds[next.myId]!.toLocaleString("nb-NO")} tilskuere`;
-  news.push(...buildNews);
+  news.push(...buildNews, ...passNews);
   if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
 
   next.round = round + 1;
   const marketNews = resolveAuctions(next, round);
+  marketNews.push(...forcedSales(next));
   next.auctions.push(...makeFreeAgents(next.seed, next.round, next.season, DIVISION_LEVEL[next.division] ?? 60, 2));
   next.news = [...news, ...marketNews, ...next.news].slice(0, 12);
   return next;
+}
+
+/**
+ * A club that has been in the red for MINUS_ROUNDS rounds in a row must sell:
+ * its dearest player goes on auction. Mutates `w`, returns news for `w.myId`.
+ */
+export function forcedSales(w: World): News[] {
+  const news: News[] = [];
+  for (const c of w.clubs) {
+    if (c.ai || (c.minusRounds ?? 0) < MINUS_ROUNDS) continue;
+    if (w.auctions.some((a) => a.sellerId === c.id)) continue;
+    const dearest = [...c.players].filter((p) => p.pos !== "K" || c.players.filter((x) => x.pos === "K").length > 1).sort((a, b) => b.skill - a.skill)[0];
+    if (!dearest || c.players.length <= 8) continue;
+    const listed = listPlayer({ ...w, myId: c.id }, dearest.id);
+    w.auctions = listed.auctions;
+    w.clubs = listed.clubs;
+    if (c.id === w.myId) news.push({ id: `n-forced-${w.season}-${w.round}`, kind: "marked", title: `${dearest.name} er lagt ut for salg`, detail: `Klubben har vært i minus i ${MINUS_ROUNDS} runder. Den dyreste spilleren må selges.` });
+  }
+  return news;
+}
+
+/** Season pass XP for every human club that played. Returns news about unlocked rewards for `w.myId`. */
+export function awardRound(w: World, matches: { input: MatchInput; result: MatchResult }[], round: number, cup: boolean): News[] {
+  const news: News[] = [];
+  for (const m of matches) {
+    for (const side of ["home", "away"] as const) {
+      const c = w.clubs.find((x) => x.id === m.input[side].id);
+      if (!c || c.ai) continue;
+      const got = awardMatch(c, factsFor(m.input, m.result, side, cup), { seed: w.seed, season: w.season, round, cupWeek: playsCupWeek(w, c.id, weekOf(round)) });
+      if (c.id === w.myId && got.length) news.push({ id: `n-pass-${w.season}-${round}-${cup ? "c" : "l"}`, kind: "klubb", title: `Sesongpass: ${got.map((r) => r.name).join(", ")}`, detail: "Ny belønning låst opp. Ta den i bruk under Sesongpass." });
+    }
+  }
+  return news;
 }
 
 /** Upgrades that are ready after `round` was played (or at the season's end) open. Mutates `w`, returns news for `w.myId`. */
@@ -292,9 +334,11 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   const promoted = position <= 2 && next.division > 1;
   const relegated = position >= 9 && next.division < 5;
   next.history.push({ season: next.season, division: next.division, position });
+  closeSeason(myClub(next), table[position - 1], position, next.division, next.season);
   if (promoted) next.division--;
   if (relegated) next.division++;
   next.season++;
+  if (relegated) myClub(next).support = { season: next.season, perRound: relegationSupport(next.division - 1, next.division) };
 
   const me = myClub(next);
   const { retired, academy } = ageClub(me, next.seed, next.season, next.division);
@@ -303,6 +347,7 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   next.schedule = roundRobin(next.clubs.map((c) => c.id), `${next.seed}/s${next.season}`);
   next.results = [];
   next.round = 0;
+  next.cup = newCup(next);
   const start = new Date(`${next.seasonStart}T12:00:00`);
   start.setDate(start.getDate() + 28);
   next.seasonStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
@@ -324,10 +369,12 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
 export function ageClub(me: Club, seed: string, season: number, division: number): { retired: string[]; academy?: string } {
   const rng = createRng(`${seed}/s${season}/${me.id}/ageing`);
   const retired: string[] = [];
-  me.players = me.players.flatMap((p) => {
+  me.players = me.players.flatMap((x) => {
+    const p = addSeasonToCareer(x);
     const age = p.age + 1;
     if (age >= 35 || (age >= 33 && rng.chance(0.4))) {
       retired.push(p.name);
+      retire(me, p, season - 1);
       return [];
     }
     // Growth happens through training during the season (training.ts). Here only decline from 30.
