@@ -38,6 +38,7 @@ interface FeedLine {
 export function feedFrom(events: readonly MatchEvent[], people: Record<string, PersonInfo>, names: Record<Side, string>, upTo: number): FeedLine[] {
   const n = (id: string) => people[id]?.name ?? id;
   const out: FeedLine[] = [];
+  const last: Partial<Record<Side, Tactics>> = {};
   for (const e of events) {
     if (e.t > upTo) break;
     switch (e.type) {
@@ -56,9 +57,15 @@ export function feedFrom(events: readonly MatchEvent[], people: Record<string, P
       case "substitution":
         out.push({ t: e.t, side: e.side, kind: "sub", text: `Bytte: ${n(e.on)} inn, ${n(e.off)} ut` });
         break;
-      case "tactics":
-        if (e.t > 0) out.push({ t: e.t, side: e.side, kind: "tactics", text: `${names[e.side]}: ${e.tactics.formation}, ${PRESS_LABEL[e.tactics.press]}, ${STYLE_LABEL[e.tactics.style]}` });
+      case "tactics": {
+        const prev = last[e.side];
+        last[e.side] = e.tactics;
+        if (e.t === 0) break;
+        const sameShape = prev && (["formation", "press", "style", "tempo"] as const).every((k) => prev[k] === e.tactics[k]);
+        if (sameShape && prev.subAtEnergy === e.tactics.subAtEnergy) out.push({ t: e.t, side: e.side, kind: "tactics", text: `${names[e.side]}: nye spillerinstrukser` });
+        else out.push({ t: e.t, side: e.side, kind: "tactics", text: `${names[e.side]}: ${e.tactics.formation}, ${PRESS_LABEL[e.tactics.press]}, ${STYLE_LABEL[e.tactics.style]}` });
         break;
+      }
       case "halftime":
         out.push({ t: e.t, kind: "info", text: "Pause" });
         break;
@@ -213,6 +220,7 @@ function Controls({ s }: { s: LiveSession }) {
           players={[...team.onPitch.slice(1), ...team.bench].map((id) => person(s.people, id))}
           opponents={s.state.teams[s.mySide === "home" ? "away" : "home"].onPitch.slice(1).map((id) => person(s.people, id))}
           orders={wanted.orders ?? {}}
+          benchFrom={team.onPitch.length - 1}
           disabled={over}
           onChange={(orders) => order(s, { type: "tactics", tactics: { orders } }, "Spillerinstrukser endret")}
         />

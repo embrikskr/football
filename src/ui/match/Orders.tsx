@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { LINES, SHOOT_HABITS, type PlayerOrder } from "@/engine/types";
 import { LINE_LABEL, LINE_NOTE, MARK_NOTE, orderSummary, SHOOT_LABEL, SHOOT_NOTE } from "@/game/orders";
 import { Choice } from "./MatchScreen";
@@ -21,12 +21,15 @@ export function OrdersEditor({
   orders,
   onChange,
   disabled = false,
+  benchFrom,
 }: {
   players: OrderPerson[];
   opponents: OrderPerson[];
   orders: Record<string, PlayerOrder>;
   onChange: (next: Record<string, PlayerOrder>) => void;
   disabled?: boolean;
+  /** Index in `players` where the bench starts, to show a divider. */
+  benchFrom?: number;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const current = players.find((p) => p.id === sel) ? sel : null;
@@ -57,14 +60,17 @@ export function OrdersEditor({
   return (
     <div className="orders">
       <div className="orders__list">
-        {players.map((p) => {
+        {players.map((p, i) => {
           const sum = orderSummary(orders[p.id], oppName);
           return (
-            <button key={p.id} className={`orders__p${current === p.id ? " is-sel" : ""}`} onClick={() => setSel(current === p.id ? null : p.id)}>
+            <Fragment key={p.id}>
+            {i === benchFrom && i > 0 && <span className="orders__div">Benk · gjelder når de kommer inn</span>}
+            <button className={`orders__p${current === p.id ? " is-sel" : ""}`} onClick={() => setSel(current === p.id ? null : p.id)}>
               <span className="who__num">{p.shirt}</span>
               <span className="orders__name">{p.name}</span>
               <span className={`orders__sum${sum ? " is-set" : ""}`}>{sum || "Normal"}</span>
             </button>
+            </Fragment>
           );
         })}
       </div>

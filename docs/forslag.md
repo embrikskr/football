@@ -70,11 +70,37 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 
 ## 5. Økonomi
 
-- Inntekten per sesong følger divisjonen: 170 000 i divisjon 5 og 1 000 000 i divisjon 1. Den deles i 18 like deler, én per runde.
-- Lønna følger tabellen i designdokumentet og trekkes også per runde.
-- Lønna kan aldri passere inntekten. Det sjekkes når du byr.
-- Kassa starter på 60 000.
+**Inntekter** (deles likt på 18 kampdager, unntatt billetter og premier)
+
+- Sponsorer: 42 % av divisjonens budsjett. TV-penger: 23 %.
+- Billetter, bare i hjemmekamper: plasser på stadion × hvor fullt det er × billettpris. Et lag med vanlige resultater fyller 65 %. En god rekke (poeng siste fem kamper) og topp tre trekker flere, en dårlig rekke færre. Mellom 35 og 100 %.
+- Billettprisen følger divisjonen, slik at 65 % fullt på stadion nivå 1 gir 35 % av budsjettet (15 kr i divisjon 5).
+- Premiepenger ved sesongslutt etter plassering: fra 25 % av budsjettet for 1. plass ned til 2 % for 10. KI-klubber får aldri pengepremier.
+- Budsjettet per sesong er som før: 170 000 i divisjon 5 og 1 000 000 i divisjon 1, med stadion nivå 1.
+
+**Utgifter**
+
+- Lønn trekkes hver kampdag. Vedlikehold av anlegg trekkes også hver kampdag.
+- Lønn pluss vedlikehold kan aldri passere budsjettet. Det sjekkes når du byr og når du bygger.
 - Gebyrene tar penger ut av spillet: 10 % auksjonsgebyr ved salg og 5 % signeringsbonus ved kjøp.
+- Kassa starter på 60 000.
+
+**Overgangsbudsjett** er kassa minus bud du leder. **Lønnsrom** er budsjettet minus lønn og vedlikehold.
+
+**Anlegg** (ett byggeprosjekt om gangen, betales når du starter, ferdig etter 3 kampdager)
+
+| Nivå | Stadion, plasser | Kostnad | Vedlikehold per runde | Treningsanlegg, utvikling | Kostnad | Vedlikehold per runde |
+|---|---|---|---|---|---|---|
+| 1 | 700 | – | 0 | ×1,0 | – | 0 |
+| 2 | 875 | 30 000 | 250 | ×1,1 | 25 000 | 300 |
+| 3 | 1 050 | 70 000 | 600 | ×1,2 | 60 000 | 700 |
+| 4 | 1 250 | 140 000 | 1 100 | ×1,3 | 120 000 | 1 200 |
+| 5 | 1 500 | 260 000 | 1 800 | ×1,4 | 220 000 | 1 900 |
+
+- Større stadion gir mer billettinntekt og høyere lønnstak. Nivå 2 betaler seg på rundt tre sesonger i divisjon 5, og raskere høyere opp fordi billettene er dyrere der.
+- Treningsanlegget ganger opp treningsdelen av utviklingen. Kampminutter teller som før.
+- Alt er spillpenger. Ingenting kan kjøpes for ekte penger.
+- Økonomi har egen fane med kasse, budsjett, anlegg og siste bevegelser per kampdag.
 
 ## 6. Overgangsmarked
 
@@ -98,7 +124,6 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 - Klubb med flere medlemmer og roller.
 - Pause av klubb.
 - Battle pass, kjøp og skins.
-- 3D-kampvisning.
 
 ## 8. Online liga (bygget)
 
@@ -134,4 +159,24 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 - Fokus per spiller: Allsidig, én egenskap (2,5x på den, 0,5x på de andre), eller Hvile (ingen trening, +12 % form).
 - Spilletid gir ekstra utvikling, fordelt jevnt på egenskapene.
 - KI-klubber trener på normal og allsidig.
-- Ikke med ennå: kostnad for treningsanlegg, individuelle instrukser i kamp.
+- Treningsanlegget (se Økonomi) ganger opp treningsdelen. KI-klubber trener på nivå 1.
+
+## Spillerinstrukser (valgte standarder)
+
+- Hver utespiller kan få tre instrukser: posisjon (Bli bak, Normal, Gå fram), avslutning (Spill heller, Normal, Skyt mer) og dekking av én motspiller.
+- Settes i Taktikk før kampen og endres under kampen. Endringer gjelder fra neste 15 sekunder, som resten av taktikken.
+- Instrukser til benkespillere gjelder når de kommer inn.
+- Dekking i Taktikk gjelder neste motstander. Står den markerte spilleren ikke på banen, gjør instruksen ingenting.
+- Hver motspiller dekkes av bare én av dine.
+- Forhåndsinstrukser («når … gjør …») endrer ikke spillerinstrukser ennå. Det kan legges til.
+- Den smarte KI-manageren trekker alle bak når den leder siste minutt, og sender midtbane og spiss fram når den ligger under på slutten.
+
+## Valgene vi tok nå (instrukser og økonomi)
+
+1. **Tre instrukser per spiller**, ikke flere, så det er lett å forstå hva som skjer.
+2. **Ingen instruks er gratis.** Alle har en kostnad, sjekket i `npm run orders`.
+3. **Inntekten deles i sponsor, TV, billetter og premier.** Budsjettet er det samme som før.
+4. **Lønnstaket bruker budsjettet** med vanlig tilskuertall, ikke faktisk inntekt, så det ikke svinger fra kamp til kamp.
+5. **Fem nivåer** på stadion og treningsanlegg. Ett prosjekt om gangen, 3 kampdager byggetid, betales ved start.
+6. **Vedlikehold** trekkes hver kampdag og teller mot lønnstaket.
+7. **Premiepenger** etter plassering, betales ved sesongslutt. KI-klubber får ingenting.

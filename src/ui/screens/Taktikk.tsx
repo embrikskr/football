@@ -158,6 +158,7 @@ export function TaktikkScreen() {
           players={squad.map((p) => ({ id: p.id, name: p.name, shirt: p.shirt }))}
           opponents={(opp?.players ?? []).filter((p) => p.pos !== "K" && p.role !== "reserve").map((p) => ({ id: p.id, name: p.name, shirt: p.shirt }))}
           orders={t.orders ?? {}}
+          benchFrom={squad.filter((p) => p.role === "start").length}
           onChange={(orders) => set({ orders })}
         />
       </Panel>

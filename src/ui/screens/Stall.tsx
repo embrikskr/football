@@ -5,7 +5,7 @@ import { icons } from "@/ui/hub/icons";
 import { club } from "@/ui/mock/club";
 import { myClub } from "@/game/league";
 import { canList } from "@/game/market";
-import { incomeFor, valueFor, wageFor } from "@/game/economy";
+import { valueFor, wageFor, wageLimit } from "@/game/economy";
 import { POS_LABEL } from "@/game/players";
 import { ROUNDS, type SquadPlayer as MockPlayer, type SquadRole } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
@@ -83,7 +83,7 @@ export function StallScreen() {
   const { world, act } = useWorld();
   const me = myClub(world);
   const players = me.players;
-  const income = incomeFor(world.division);
+  const income = wageLimit(me, world.division);
   const [toast, setToast] = useState<string | null>(null);
   const p = players.find((x) => x.id === g.selectedId) ?? players[0]!;
   const wages = players.reduce((s, x) => s + wageFor(x.skill), 0);
@@ -155,7 +155,7 @@ export function StallScreen() {
           <div className="wagebar__track">
             <span style={{ width: `${Math.min(100, (wages / income) * 100)}%` }} />
           </div>
-          <small className="muted">Lønn kan ikke overstige inntekten. Du har {nf.format(income - wages)} til nye lønninger.</small>
+          <small className="muted">Lønn pluss vedlikehold kan ikke overstige inntekten. Du har {nf.format(income - wages)} til nye lønninger.</small>
         </div>
       </Panel>
 

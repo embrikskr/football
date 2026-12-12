@@ -277,6 +277,7 @@ function OnlineControls({ mine, people, opponents, send, err }: { mine: LiveMine
           players={[...mine.onPitch.slice(1), ...mine.bench].map((id) => person(people, id))}
           opponents={opponents.map((id) => person(people, id))}
           orders={wanted.orders ?? {}}
+          benchFrom={mine.onPitch.length - 1}
           onChange={(orders) => send({ type: "tactics", tactics: { orders } })}
         />
       </div>
