@@ -13,7 +13,7 @@ import { createMatch, giveOrder, matchResult, playChunk, viewMatch, type MatchSt
 import type { Controller } from "@/engine/simulate";
 import { CHUNK_MS, FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type Command, type MatchInput, type MatchResult, type Side } from "@/engine/types";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game/create";
-import { ageClub, computeTable, finishRound, leagueMatch } from "@/game/league";
+import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPrizes } from "@/game/league";
 import { roundRobin } from "@/game/schedule";
 import { normaliseRoles } from "@/game/players";
 import { cleanOrders } from "@/game/orders";
@@ -373,7 +373,10 @@ export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], n
  */
 export function endSeason(l: LeagueRow): { division: number; club: Club; position: number }[] {
   const table = computeTable(l.doc);
-  return l.doc.clubs
+  const doc = structuredClone(l.doc);
+  payPrizes(doc);
+  finishProjects(doc, ROUNDS, true);
+  return doc.clubs
     .filter((c) => !c.ai)
     .map((c) => {
       const position = table.findIndex((r) => r.id === c.id) + 1;

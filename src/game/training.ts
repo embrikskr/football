@@ -16,6 +16,7 @@
  * - A focus moves most of the gain into one rating. "rest" skips training:
  *   no training gain, but more energy back.
  */
+import { trainingLevel } from "./economy";
 import { MATCH_LENGTH_MS, type MatchInput, type MatchResult } from "@/engine/types";
 import { hashSeed } from "@/engine/rng";
 import { skillOf } from "./players";
@@ -124,7 +125,8 @@ export interface Growth {
  */
 export function trainClub(c: Club, minutes: Record<string, number>): Growth[] {
   const intensity = c.training?.intensity ?? "normal";
-  const mult = TRAINING.intensity[intensity].dev;
+  // The training ground multiplies training, not match minutes.
+  const mult = TRAINING.intensity[intensity].dev * trainingLevel(c).dev;
   const growth: Growth[] = [];
   c.players = c.players.map((p) => {
     const pot = potentialOf(p);
@@ -171,7 +173,7 @@ export function expectedPerRound(c: Club, p: SquadPlayer, minutes = 0): number {
   const pot = potentialOf(p);
   const room = Math.max(0, Math.min(1, (pot - p.skill) / TRAINING.taper));
   const rate = ageRate(p.age);
-  const train = p.focus === "rest" ? 0 : rate * TRAINING.intensity[c.training?.intensity ?? "normal"].dev;
+  const train = p.focus === "rest" ? 0 : rate * TRAINING.intensity[c.training?.intensity ?? "normal"].dev * trainingLevel(c).dev;
   const match = rate * TRAINING.matchShare * minutes;
   if (p.pos === "K") return room * (train + match);
   // Skill is the mean of five ratings; balanced spreads equally, a focus gives 2.5 + 4 × 0.5 = 4.5 of 5 shares.

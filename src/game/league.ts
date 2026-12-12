@@ -2,14 +2,14 @@ import { prepareTeam, smartController, teamStrength } from "@/engine/ai";
 import { createRng } from "@/engine/rng";
 import { simulateMatch, type Controller } from "@/engine/simulate";
 import type { MatchInput, MatchResult, Side, TeamInput } from "@/engine/types";
-import { incomeFor, wageBill } from "./economy";
+import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, prizeFor, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
 import { manOfTheMatch, matchGrades } from "./grades";
 import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
 import { resolveAuctions } from "./market";
 import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
-import { addCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
+import { book, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
   id: string;
@@ -200,11 +200,25 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
     if (c.id === next.myId) myGrowth.push(...g);
   }
 
-  // Money: one round's share of income and wages, for every human club.
-  const income = Math.round(incomeFor(next.division) / ROUNDS);
+  // Money for every human club: sponsors, TV, tickets for a home match, wages and upkeep.
+  const before = { ...next, results: next.results.filter((r) => r.round < round) };
+  const table = computeTable(before);
+  const crowds: Record<string, number> = {};
   for (const c of next.clubs.filter((x) => !x.ai)) {
-    addCash(next, c.id, income - Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
+    book(next, c.id, "sponsor", sponsorPerRound(next.division));
+    book(next, c.id, "tv", tvPerRound(next.division));
+    const home = records.find((r) => r.home === c.id);
+    if (home) {
+      const pts = recentPoints(before.results, c.id);
+      const games = Math.min(5, before.results.filter((r) => r.home === c.id || r.away === c.id).length);
+      const g = gate(c, next.division, crowdFill(pts, games, table.findIndex((r) => r.id === c.id) + 1));
+      crowds[c.id] = g.crowd;
+      book(next, c.id, "tickets", g.money, `${g.crowd.toLocaleString("nb-NO")} tilskuere`);
+    }
+    book(next, c.id, "wages", -Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
+    book(next, c.id, "upkeep", -upkeepPerRound(c));
   }
+  const buildNews = finishProjects(next, round);
 
   const mine = records.find((r) => r.home === next.myId || r.away === next.myId);
   const news: News[] = [];
@@ -225,6 +239,8 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
       detail: [...by.entries()].map(([n, l]) => `${n.split(" ")[0]}: ${l.join(", ")}`).join(" · "),
     });
   }
+  if (mine && crowds[next.myId]) news[0]!.detail = `${news[0]!.detail ? `${news[0]!.detail} · ` : ""}${crowds[next.myId]!.toLocaleString("nb-NO")} tilskuere`;
+  news.push(...buildNews);
   if (tired.length) news.push({ id: `n-tired-${round}`, kind: "stall", title: `${tired.map((p) => p.name.split(" ")[0]).join(", ")} er sliten`, detail: "Under 60 % form. Vurder å hvile før neste kamp." });
 
   next.round = round + 1;
@@ -232,6 +248,29 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
   next.auctions.push(...makeFreeAgents(next.seed, next.round, next.season, DIVISION_LEVEL[next.division] ?? 60, 2));
   next.news = [...news, ...marketNews, ...next.news].slice(0, 12);
   return next;
+}
+
+/** Upgrades that are ready after `round` was played (or at the season's end) open. Mutates `w`, returns news for `w.myId`. */
+export function finishProjects(w: World, round: number, seasonOver = false): News[] {
+  const news: News[] = [];
+  for (const c of w.clubs) {
+    const pr = c.facilities?.project;
+    if (!pr || (!seasonOver && round < pr.readyAfterRound)) continue;
+    const f = facilitiesOf(c);
+    c.facilities = { stadium: f.stadium, training: f.training, [pr.kind]: pr.level } as typeof f;
+    if (c.id === w.myId) news.push({ id: `n-build-${w.season}-${pr.kind}-${pr.level}`, kind: "klubb", title: `${FACILITY_LABEL[pr.kind]} nivå ${pr.level} er ferdig`, detail: pr.kind === "stadium" ? "Flere plasser fra neste hjemmekamp." : "Spillerne utvikler seg raskere fra neste kampdag." });
+  }
+  return news;
+}
+
+/** Prize money by final position for every human club. Mutates `w`. AI clubs never win money prizes. */
+export function payPrizes(w: World): void {
+  const table = computeTable(w);
+  table.forEach((row, i) => {
+    const c = w.clubs.find((x) => x.id === row.id);
+    if (!c || c.ai) return;
+    book(w, c.id, "prize", prizeFor(i + 1, w.division), `${i + 1}. plass`, ROUNDS - 1);
+  });
 }
 
 export interface SeasonSummary {
@@ -247,6 +286,9 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   const next: World = structuredClone(w);
   const table = computeTable(next);
   const position = table.findIndex((r) => r.me) + 1;
+  const prize = prizeFor(position, next.division);
+  payPrizes(next);
+  const builtNews = finishProjects(next, ROUNDS, true);
   const promoted = position <= 2 && next.division > 1;
   const relegated = position >= 9 && next.division < 5;
   next.history.push({ season: next.season, division: next.division, position });
@@ -267,7 +309,8 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   next.auctions = next.auctions.filter((a) => a.sellerId === "free").map((a) => ({ ...a, endsAfterRound: 0, leader: undefined, bid: a.minPrice, bids: 0 }));
   const title = promoted ? `Opprykk til divisjon ${next.division}!` : relegated ? `Nedrykk til divisjon ${next.division}` : `Sesong ${next.season} starter`;
   next.news = [
-    { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
+    ...builtNews,
+    { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass og fikk ${prize.toLocaleString("nb-NO")} i premiepenger. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
     ...next.news,
   ].slice(0, 12);
   return { world: next, summary: { position, promoted, relegated, retired, ...(academy ? { academy } : {}) } };

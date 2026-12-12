@@ -1,6 +1,6 @@
 import { createRng } from "@/engine/rng";
-import { AUCTION_FEE, incomeFor, MIN_PRICE_SHARE, SIGNING_BONUS, valueFor, wageBill, wageFor } from "./economy";
-import { addCash, clubCash, ROUNDS, SQUAD_MAX, type Auction, type News, type World } from "./types";
+import { AUCTION_FEE, MIN_PRICE_SHARE, SIGNING_BONUS, valueFor, wageBill, wageFor, wageLimit } from "./economy";
+import { book, clubCash, ROUNDS, SQUAD_MAX, type Auction, type News, type World } from "./types";
 
 /** Smallest raise over the current bid. */
 export const minRaise = (bid: number) => Math.max(500, Math.round((bid * 0.05) / 500) * 500);
@@ -41,7 +41,7 @@ export function checkBid(w: World, auctionId: string, amount: number): BidCheck 
   if (me.players.length + leading - leaving >= SQUAD_MAX) return { ok: false, reason: "Stallen er full (10). Legg ut en spiller for salg først.", min };
   if (Math.round(amount * (1 + SIGNING_BONUS)) + committed(w, a.id) > clubCash(w, w.myId)) return { ok: false, reason: "Ikke nok penger. Husk 5 % signeringsbonus.", min };
   const wages = wageBill([...me.players.map((p) => p.skill), a.player.skill]);
-  if (wages > incomeFor(w.division)) return { ok: false, reason: `Lønna til ${a.player.name} (${wageFor(a.player.skill).toLocaleString("nb-NO")}) gjør at lønn passerer inntekt.`, min };
+  if (wages > wageLimit(me, w.division)) return { ok: false, reason: `Lønna til ${a.player.name} (${wageFor(a.player.skill).toLocaleString("nb-NO")}) gjør at lønn passerer inntekt.`, min };
   return { ok: true, min };
 }
 
@@ -117,7 +117,7 @@ export function resolveAuctions(w: World, round: number): News[] {
       const buyerHuman = human(a.leader) && a.bids > 0 ? w.clubs.find((c) => c.id === a.leader) : undefined;
       const price = buyerHuman ? a.bid : limit >= a.minPrice ? Math.max(a.minPrice, Math.round((limit * 0.9) / 500) * 500) : 0;
       if (price > 0) {
-        addCash(w, seller.id, Math.round(price * (1 - AUCTION_FEE)));
+        book(w, seller.id, "sale", Math.round(price * (1 - AUCTION_FEE)), a.player.name, round);
         seller.players = seller.players.filter((p) => p.id !== a.player.id);
         if (buyerHuman) joinClub(w, buyerHuman.id, a, round);
         const buyer = buyerHuman?.name ?? w.clubs.find((c) => c.id === aiBidder(w, a))?.name ?? "En KI-klubb";
@@ -151,7 +151,7 @@ function wonNews(a: Auction, round: number): News {
 function joinClub(w: World, clubId: string, a: Auction, round: number) {
   const c = w.clubs.find((x) => x.id === clubId);
   if (!c) return;
-  addCash(w, clubId, -Math.round(a.bid * (1 + SIGNING_BONUS)));
+  book(w, clubId, "purchase", -Math.round(a.bid * (1 + SIGNING_BONUS)), a.player.name, round);
   const shirt = Math.max(0, ...c.players.map((p) => p.shirt)) + 1;
   c.players.push({ ...a.player, role: "reserve", shirt, form: 100, grades: [], goals: 0, assists: 0, games: 0, ...(late(round) ? { eligibleFromRound: ROUNDS } : {}) });
 }
