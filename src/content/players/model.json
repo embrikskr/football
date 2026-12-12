@@ -3,8 +3,11 @@
   "body": "/models/players/body.glb",
   "animations": "/models/players/animations.glb",
   "height": 1.85,
-  "positionTracks": ["pelvis"],
+  "positionTracks": [
+    "pelvis"
+  ],
   "positionScale": 0.843,
+  "idleSpeed": 0.6,
   "clips": {
     "idle": "Idle",
     "talk": "Talk",
@@ -52,6 +55,9 @@
     "mouthH": 0.861,
     "mouthCurve": 0.002,
     "mouthHalf": 0.011,
-    "mouthThick": 0.0018
+    "mouthThick": 0.0018,
+    "sclera": true,
+    "highlight": false,
+    "mouthShade": 0.45
   }
 }

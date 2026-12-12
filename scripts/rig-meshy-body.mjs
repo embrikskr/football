@@ -43,7 +43,24 @@ const L = {
 const WRIST_L = [0.575, 1.0, -0.045];
 const HAND_TIP_L = [0.665, 0.9, -0.04];
 const ANKLE_Y = 0.1;
+const HEAD_SCALE = 1; // 0.8 tried for adult proportions; the user preferred the original
+const HAND_SCALE = 1;
+const FACE = { enabled: false, low: 1.6, high: 1.785, halfWidth: 0.1, back: 0.0, passes: 200 };
+const NOSE = { enabled: false, halfWidth: 0.045, low: 1.64, high: 1.73, face: 0.1, keep: 0.004 };
 const HEAD_TOP = 1.9;
+
+// Longer legs: everything below the hips is stretched, everything above moves up with it.
+// Landmarks above are measured on the original mesh and go through the same mapping.
+const LEG_STRETCH = 1; // 1.12 tried; see HEAD_SCALE
+const HIP_Y = 0.78;
+const ly = (y) => (y < HIP_Y ? y * LEG_STRETCH : y + HIP_Y * (LEG_STRETCH - 1));
+const original = Float32Array.from(pos);
+for (let i = 0; i < n; i++) pos[i * 3 + 1] = ly(pos[i * 3 + 1]);
+for (const p of [...Object.values(L), WRIST_L, HAND_TIP_L]) p[1] = ly(p[1]);
+const ankleY = ly(ANKLE_Y);
+const headTop = ly(HEAD_TOP);
+NOSE.low = ly(NOSE.low);
+NOSE.high = ly(NOSE.high);
 
 // ---- Skeleton (taken from the animation library, so rest pose and clips always agree) -------
 const doc = await io.read("public/models/players/animations.glb");
@@ -92,7 +109,7 @@ for (const side of ["l", "r"]) {
   placeAt(`thigh_${side}`, m(L.thigh_l));
   const armScale = new THREE.Vector3(...WRIST_L).distanceTo(new THREE.Vector3(...L.upperarm_l)) / ubcArm;
   for (const d of descendants(`upperarm_${side}`)) scaleChain(d, armScale);
-  const legScale = (L.thigh_l[1] - ANKLE_Y) / ubcLeg;
+  const legScale = (L.thigh_l[1] - ankleY) / ubcLeg;
   for (const d of descendants(`thigh_${side}`)) scaleChain(d, legScale);
   // Rotate the upper arm so the T-pose arm points at the mesh's wrist (A-pose bind).
   top.updateMatrixWorld(true);
@@ -117,7 +134,7 @@ addSeg("spine_01", W("spine_01"), W("spine_02"));
 addSeg("spine_02", W("spine_02"), W("spine_03"));
 addSeg("spine_03", W("spine_03"), W("neck_01").add(new THREE.Vector3(0, -0.06, 0)));
 addSeg("neck_01", W("neck_01"), W("Head"));
-addSeg("Head", W("Head").add(new THREE.Vector3(0, 0.08, 0.02)), v3([0, HEAD_TOP - 0.1, 0]));
+addSeg("Head", W("Head").add(new THREE.Vector3(0, 0.08, 0.02)), v3([0, headTop - 0.1, 0]));
 for (const side of ["l", "r"]) {
   const m = (p) => (side === "l" ? p : mirror(p));
   addSeg(`clavicle_${side}`, W(`clavicle_${side}`), W(`upperarm_${side}`));
@@ -130,7 +147,7 @@ for (const side of ["l", "r"]) {
   addSeg(`ball_${side}`, W(`ball_${side}`), W(`ball_leaf_${side}`));
 }
 for (const s of seg) if (s.j < 0) throw new Error(`no joint ${s.bone}`);
-const crotchY = 0.74;
+const crotchY = ly(0.74);
 const shoulderY = L.upperarm_l[1];
 
 function allowed(bone, x, y) {
@@ -138,9 +155,9 @@ function allowed(bone, x, y) {
   if (side && Math.sign(x || 1) !== side && Math.abs(x) > 0.02) return false;
   const ax = Math.abs(x);
   if (/thigh|calf|foot|ball/.test(bone)) return y < crotchY + 0.14;
-  if (/upperarm|lowerarm|hand/.test(bone)) return y > 0.75 && (ax > 0.215 || (y > shoulderY - 0.09 && ax > 0.14));
+  if (/upperarm|lowerarm|hand/.test(bone)) return y > ly(0.75) && (ax > 0.215 || (y > shoulderY - 0.09 && ax > 0.14));
   if (/clavicle/.test(bone)) return y > shoulderY - 0.15 && ax > 0.04;
-  if (bone === "Head" || bone === "neck_01") return y > 1.42;
+  if (bone === "Head" || bone === "neck_01") return y > ly(1.42);
   // torso: not in the legs, not in the free-hanging arms
   if (y < crotchY - 0.12) return false;
   if (ax > 0.24 && y < shoulderY - 0.05) return false;
@@ -199,6 +216,136 @@ for (let i = 0; i < n; i++) {
   four.forEach(([s, w], k) => { J[i * 4 + k] = seg[s].j; WT[i * 4 + k] = w / sum; });
 }
 
+// ---- Restyle -------------------------------------------------------------------------------
+// The game paints kit and face from the original shape (kept as _REST); the shape itself is
+// toned towards adult proportions: longer legs (above), smaller head and hands, flatter nose.
+const rest = original;
+
+let faceNormal = null; // (i) => [nx, ny, nz] blended towards the fitted face surface, set below
+// Face: smooth away the modelled nose, brow ridge and eye bumps so painted features read cleanly.
+if (FACE.enabled) {
+  const mask = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(original[i * 3]), y = original[i * 3 + 1], z = original[i * 3 + 2];
+    const inY = Math.min((y - FACE.low) / 0.03, (FACE.high - y) / 0.015, 1);
+    const inX = Math.min((FACE.halfWidth - x) / 0.025, 1);
+    const inZ = Math.min((z - FACE.back) / 0.03, 1);
+    mask[i] = Math.max(0, Math.min(inY, inX, inZ));
+  }
+  // Fit a smooth surface z(x, y) to the face around the features, then pull the face onto it.
+  const basis = (x, y) => { const v = y - 1.7; return [1, x * x, v, v * v, x * x * v, x * x * x * x]; };
+  const K = 6;
+  const A = Array.from({ length: K }, () => new Float64Array(K));
+  const rhs = new Float64Array(K);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(original[i * 3]), y = original[i * 3 + 1], z = original[i * 3 + 2];
+    if (mask[i] < 0.5) continue;
+    const feature = (x < 0.075 && y > 1.64 && y < 1.775);
+    if (feature) continue;
+    const bv = basis(x, y);
+    for (let r = 0; r < K; r++) { rhs[r] += bv[r] * z; for (let c = 0; c < K; c++) A[r][c] += bv[r] * bv[c]; }
+  }
+  // Gaussian elimination.
+  for (let c = 0; c < K; c++) {
+    let piv = c;
+    for (let r = c + 1; r < K; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]]; [rhs[c], rhs[piv]] = [rhs[piv], rhs[c]];
+    for (let r = 0; r < K; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < K; k++) A[r][k] -= f * A[c][k];
+      rhs[r] -= f * rhs[c];
+    }
+  }
+  const coef = rhs.map((v, c) => v / A[c][c]);
+  const yOff = ly(1.7) - 1.7; // face is above the hips, so the stretch moved it up by a constant
+  const project = () => {
+    for (let i = 0; i < n; i++) {
+      const m = mask[i];
+      if (!m) continue;
+      const bv = basis(Math.abs(pos[i * 3]), pos[i * 3 + 1] - yOff);
+      const zf = bv.reduce((acc, v, k) => acc + v * coef[k], 0);
+      pos[i * 3 + 2] += m * (zf - pos[i * 3 + 2]);
+    }
+  };
+  // Alternate relaxing (evens out folded triangles from the old creases) and projecting.
+  const tmp = new Float32Array(pos.length);
+  project();
+  for (let it = 0; it < FACE.passes; it++) {
+    tmp.set(pos);
+    for (let i = 0; i < n; i++) {
+      const m = mask[i];
+      if (!m) continue;
+      const ns = nbs[i];
+      for (let c = 0; c < 3; c++) {
+        let a = 0;
+        for (const j of ns) a += tmp[j * 3 + c];
+        pos[i * 3 + c] = tmp[i * 3 + c] + m * 0.5 * (a / ns.length - tmp[i * 3 + c]);
+      }
+    }
+    project();
+  }
+  // Shade the face from the fitted surface, so folds left from the old features don't show.
+  const zf = (xx, yy) => basis(xx, yy).reduce((acc, v, k) => acc + v * coef[k], 0);
+  const fn = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    if (!mask[i]) continue;
+    const x = pos[i * 3], y = pos[i * 3 + 1] - yOff, ax = Math.abs(x), e = 1e-3;
+    const x0 = Math.max(0, ax - e);
+    const dzdx = ((zf(ax + e, y) - zf(x0, y)) / (ax + e - x0)) * Math.sign(x || 1);
+    const dzdy = (zf(ax, y + e) - zf(ax, y - e)) / (2 * e);
+    const l = Math.hypot(dzdx, dzdy, 1);
+    fn.set([-dzdx / l, -dzdy / l, 1 / l], i * 3);
+  }
+  // Paint the face from its new, smooth shape: the old creases would make painted lines wobble.
+  for (let i = 0; i < n; i++) {
+    const m = mask[i];
+    if (!m) continue;
+    rest[i * 3] += m * (pos[i * 3] - rest[i * 3]);
+    rest[i * 3 + 1] += m * (pos[i * 3 + 1] - yOff - rest[i * 3 + 1]);
+    rest[i * 3 + 2] += m * (pos[i * 3 + 2] - rest[i * 3 + 2]);
+  }
+  faceNormal = (i, nrm) => {
+    const m = mask[i];
+    if (!m) return nrm;
+    const out = nrm.map((v, k) => v * (1 - m) + fn[i * 3 + k] * m);
+    const ol = Math.hypot(...out) || 1;
+    return out.map((v) => v / ol);
+  };
+}
+
+const headJ = joints.indexOf(byName.get("Head"));
+const headPivot = W("Head");
+const handPivot = { l: W("hand_l"), r: W("hand_r") };
+const handJ = { l: joints.indexOf(byName.get("hand_l")), r: joints.indexOf(byName.get("hand_r")) };
+for (let i = 0; i < n; i++) {
+  let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+  // Nose: pull the tip back towards the face so only a soft bump is left.
+  if (NOSE.enabled && Math.abs(x) < NOSE.halfWidth && y > NOSE.low && y < NOSE.high) {
+    const along = Math.sin(((y - NOSE.low) / (NOSE.high - NOSE.low)) * Math.PI);
+    const across = 1 - Math.abs(x) / NOSE.halfWidth;
+    const limit = NOSE.face + NOSE.keep * along * across;
+    if (z > limit) z = limit + (z - limit) * 0.25;
+  }
+  let wHead = 0, wHand = { l: 0, r: 0 };
+  for (let k = 0; k < 4; k++) {
+    const j = J[i * 4 + k], w = WT[i * 4 + k];
+    if (j === headJ) wHead += w;
+    if (j === handJ.l) wHand.l += w;
+    if (j === handJ.r) wHand.r += w;
+  }
+  const shrink = (pivot, w, s) => {
+    const f = 1 - w * (1 - s);
+    x = pivot.x + (x - pivot.x) * f;
+    y = pivot.y + (y - pivot.y) * f;
+    z = pivot.z + (z - pivot.z) * f;
+  };
+  if (wHead > 0) shrink(headPivot, wHead, HEAD_SCALE);
+  if (wHand.l > 0) shrink(handPivot.l, wHand.l, HAND_SCALE);
+  if (wHand.r > 0) shrink(handPivot.r, wHand.r, HAND_SCALE);
+  pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+}
+
 // ---- Write ---------------------------------------------------------------------------------
 for (const [name, o] of obj) {
   const node = doc.getRoot().listNodes().find((x) => x.getName() === name);
@@ -217,8 +364,16 @@ const g = new THREE.BufferGeometry();
 g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
 g.setIndex(new THREE.BufferAttribute(Uint32Array.from(srcIdx), 1));
 g.computeVertexNormals();
+{
+  const na = g.getAttribute("normal");
+  for (let i = 0; i < n; i++) {
+    const v = !faceNormal ? [na.getX(i), na.getY(i), na.getZ(i)] : faceNormal(i, [na.getX(i), na.getY(i), na.getZ(i)]);
+    na.setXYZ(i, v[0], v[1], v[2]);
+  }
+}
 const prim = doc.createPrimitive()
   .setAttribute("POSITION", acc("VEC3", pos))
+  .setAttribute("_REST", acc("VEC3", rest))
   .setAttribute("NORMAL", acc("VEC3", g.getAttribute("normal").array))
   .setAttribute("JOINTS_0", acc("VEC4", J))
   .setAttribute("WEIGHTS_0", acc("VEC4", WT))
@@ -226,7 +381,7 @@ const prim = doc.createPrimitive()
   .setMaterial(mat);
 const mesh = doc.createMesh("Body").addPrimitive(prim);
 body.setMesh(mesh);
-await doc.transform(prune(), quantize({ quantizePosition: 14, quantizeNormal: 10 }));
+await doc.transform(prune(), quantize({ pattern: /^(NORMAL|JOINTS|WEIGHTS)/, quantizeNormal: 10 }));
 for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose();
 await io.write(out, doc);
 
