@@ -385,3 +385,39 @@
 .invite__make .btn {
   flex: 1;
 }
+.mcard__goals {
+  margin: 14px 0 0;
+}
+.clubbadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+  font-size: 13px;
+}
+.trophy__up {
+  font-family: var(--display);
+  font-size: 40px;
+  color: var(--accent);
+}
+.legends {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.legend small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ltable--small {
+  width: 100%;
+  font-size: 13px;
+}

@@ -143,4 +143,25 @@ describe("game edge function", () => {
     expect(left.left).toBe(true);
     expect(await handle(db, "tokC", { action: "me" }, T0 + 1300)).toEqual({ needsClub: true });
   });
+
+  it("parks a paused club for a season and brings it back on request", async () => {
+    const db = fakeDb({ tokA: "aaaaaaaa-1111" });
+    const a: Any = await handle(db, "tokA", { action: "create", name: "Fjellstad IL", short: "FIL", color: "#3366aa", mode: "test" }, T0);
+    const p: Any = await handle(db, "tokA", { action: "pause", on: true }, T0 + 1000);
+    expect(p.world.clubs.find((c: Any) => c.id === "c-aaaaaaaa").pause).toEqual({ season: 2 });
+    const final = a.world.cup.rounds[3].kickoff;
+    await handle(db, "", { action: "tick" }, final + ROUND_MS + 1000);
+    const me: Any = await handle(db, "tokA", { action: "me" }, final + ROUND_MS + 2000);
+    expect(me.paused.name).toBe("Fjellstad IL");
+    expect(me.paused.owner).toBe(true);
+    await expect(handle(db, "tokA", { action: "act", payload: { type: "setTraining", intensity: "hard" } }, final + ROUND_MS + 3000)).rejects.toThrow("pause");
+    expect(db.tables.parked).toHaveLength(1);
+
+    // Back within the month: same division.
+    const back: Any = await handle(db, "tokA", { action: "resume" }, final + 5 * 86_400_000);
+    expect(back.world.clubs.find((c: Any) => c.id === "c-aaaaaaaa").name).toBe("Fjellstad IL");
+    expect(back.world.clubs.find((c: Any) => c.id === "c-aaaaaaaa").pause).toBeUndefined();
+    expect(db.tables.parked).toHaveLength(0);
+    expect(back.world.cup.seeded).toContain("c-aaaaaaaa");
+  });
 });

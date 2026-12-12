@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MATCH_LENGTH_MS } from "@/engine/types";
-import { addHuman, advance, canJoin, endSeason, fullResult, kickoffTimes, liveView, newLeague, osloOffset, orderChunk, replayMatch, viewFor, type MatchRow, type OrderRow } from "./online";
+import { addHuman, advance, canJoin, divisionAfterPause, endSeason, fullResult, kickoffTimes, liveView, newLeague, osloOffset, orderChunk, replayMatch, viewFor, type MatchRow, type OrderRow } from "./online";
 
 const T0 = Date.UTC(2026, 11, 11, 12, 0); // Fri 11 Dec 2026, 13:00 in Oslo
 
@@ -90,5 +90,12 @@ describe("online league", () => {
     const next = endSeason(l);
     expect(next).toHaveLength(2);
     for (const n of next) expect([4, 5]).toContain(n.division);
+  });
+
+  it("keeps the division for a month of pause, then one division down per extra month", () => {
+    const day = 86_400_000;
+    expect(divisionAfterPause(3, 0, 20 * day)).toBe(3);
+    expect(divisionAfterPause(3, 0, 40 * day)).toBe(4);
+    expect(divisionAfterPause(3, 0, 200 * day)).toBe(5);
   });
 });

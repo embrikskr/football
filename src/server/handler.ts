@@ -11,7 +11,7 @@ import type { Club, World } from "@/game/types";
 import { cupTieFor, nextCupRound } from "@/game/cupDraw";
 import { addMember, canDo, changeRole, cleanName, inviteCode, memberKey, membersOf, removeMember, roleOf, ROLES } from "@/game/members";
 import type { ClubRole } from "@/game/types";
-import { addHuman, advance, nextEventAt, CUP_ROW, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
+import { addHuman, advance, nextEventAt, CUP_ROW, placeClub, divisionAfterPause, AUTO_PAUSE_DAYS, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
@@ -109,11 +109,29 @@ async function tickLeague(db: Db, id: string, now: number): Promise<LeagueRow & 
   return loadLeague(db, id);
 }
 
-/** Season over: human clubs move to a new league for their next division. */
+/** Season over: human clubs move to a new league for their next division, or are parked if they pause. */
 async function rollSeason(db: Db, l: LeagueRow & { version: number }, now: number) {
   const moves = endSeason(l);
+  const { data: seenRows } = await db.from("memberships").select("club_id, last_seen").eq("league_id", l.id);
+  const lastSeen = new Map<string, number>();
+  for (const r of (seenRows ?? []) as { club_id: string; last_seen?: string | number | null }[]) {
+    const t = r.last_seen ? (typeof r.last_seen === "number" ? r.last_seen : Date.parse(r.last_seen)) : 0;
+    lastSeen.set(r.club_id, Math.max(lastSeen.get(r.club_id) ?? 0, t));
+  }
+  const away = (clubId: string) => {
+    const t = lastSeen.get(clubId);
+    return t !== undefined && t > 0 && now - t > AUTO_PAUSE_DAYS * 86_400_000;
+  };
   const byDivision = new Map<number, typeof moves>();
-  for (const m of moves) byDivision.set(m.division, [...(byDivision.get(m.division) ?? []), m]);
+  for (const m of moves) {
+    const reason = m.club.pause?.season === l.season + 1 ? "pause" : away(m.club.id) ? "inactive" : null;
+    if (reason) {
+      await db.from("parked").upsert({ club_id: m.club.id, club: m.club, mode: l.mode, division: m.division, season: l.season + 1, reason, parked_at: new Date(now).toISOString() }, { onConflict: "club_id" });
+      await db.from("memberships").update({ league_id: null }).eq("league_id", l.id).eq("club_id", m.club.id);
+      continue;
+    }
+    byDivision.set(m.division, [...(byDivision.get(m.division) ?? []), m]);
+  }
   for (const [division, group] of byDivision) {
     const id = `${l.id.split("-s")[0]}-s${l.season + 1}-d${division}`;
     const next = newLeague({ id, mode: l.mode, division, season: l.season + 1, seed: `${l.doc.seed}/s${l.season + 1}/d${division}`, now, keep: group.map((g) => g.club) });
@@ -122,6 +140,31 @@ async function rollSeason(db: Db, l: LeagueRow & { version: number }, now: numbe
     for (const g of group) await db.from("memberships").update({ league_id: id }).eq("league_id", l.id).eq("club_id", g.club.id);
   }
   await db.from("leagues").update({ finished: true }).eq("id", l.id);
+}
+
+/** Finds an open league for a club (or makes one) and puts the club in it. Returns the league. */
+async function placeInLeague(db: Db, mode: LeagueMode, division: number, now: number, put: (doc: World) => void) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: open } = await db.from("leagues").select("*").eq("mode", mode).eq("division", division).eq("finished", false).order("created_at", { ascending: false }).limit(5);
+    let l = (open ?? []).map(toRow).find((x: LeagueRow) => canJoin(x, now));
+    let fresh = false;
+    if (!l) {
+      const id = `L${now.toString(36)}${division === 5 ? "" : `d${division}`}`;
+      l = { ...newLeague({ id, mode, division, season: 1, seed: `${id}-${crypto.randomUUID()}`, now }), version: 0, finished: false };
+      fresh = true;
+    }
+    try {
+      put(l!.doc);
+    } catch (e) {
+      throw new Fail((e as Error).message === "Name taken" ? "Navnet er tatt i denne ligaen." : "Ligaen er full.");
+    }
+    if (fresh) {
+      const { error } = await db.from("leagues").insert({ id: l!.id, mode, division, season: 1, doc: l!.doc, kickoffs: l!.kickoffs, version: 1 });
+      if (error) continue;
+    } else if (!(await saveLeague(db, l!))) continue;
+    return l!;
+  }
+  throw new Fail("Prøv igjen om et øyeblikk.", 409);
 }
 
 async function userOf(db: Db, token: string) {
@@ -133,6 +176,7 @@ async function userOf(db: Db, token: string) {
 
 async function membershipOf(db: Db, userId: string) {
   const { data } = await db.from("memberships").select("*").eq("user_id", userId).maybeSingle();
+  // league_id is null while the club is paused; handle() deals with that first.
   return data as { league_id: string; club_id: string; last_seen?: string | number | null } | null;
 }
 
@@ -194,6 +238,25 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
   const user = await userOf(db, token);
   const m = await membershipOf(db, user.id);
 
+  if (m && !m.league_id) {
+    const { data: parked } = await db.from("parked").select("*").eq("club_id", m.club_id).maybeSingle();
+    if (!parked) throw new Fail("Fant ikke klubben.", 404);
+    const club = parked.club as Club;
+    const at = typeof parked.parked_at === "number" ? parked.parked_at : Date.parse(parked.parked_at);
+    const division = divisionAfterPause(parked.division, at, now);
+    const role = roleOf(club, user.id);
+    if (action === "resume") {
+      if (role !== "owner") throw new Fail("Bare eieren kan hente klubben tilbake.", 403);
+      const l = await placeInLeague(db, parked.mode as LeagueMode, division, now, (doc) => placeClub(doc, club));
+      await db.from("memberships").update({ league_id: l.id }).eq("club_id", m.club_id);
+      await db.from("parked").delete().eq("club_id", m.club_id);
+      return { world: viewFor(l, m.club_id, user.id), league: meta(l, now) };
+    }
+    if (action !== "me") throw new Fail("Klubben står på pause.", 409);
+    await db.from("memberships").update({ last_seen: new Date(now).toISOString() }).eq("user_id", user.id);
+    return { paused: { name: club.name, short: club.short, color: club.color, division, wasDivision: parked.division, reason: parked.reason, since: at, owner: role === "owner", mode: parked.mode } };
+  }
+
   if (action === "me") {
     if (!m) return { needsClub: true };
     const l = await tickLeague(db, m.league_id, now);
@@ -209,7 +272,7 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
     if (!inv) throw new Fail("Fant ingen klubb med den koden.", 404);
     const { data: host } = await db.from("memberships").select("*").eq("club_id", inv.club_id).limit(1);
     const leagueId = (host ?? [])[0]?.league_id as string | undefined;
-    if (!leagueId) throw new Fail("Klubben finnes ikke lenger.", 404);
+    if (!leagueId) throw new Fail("Klubben står på pause. Prøv igjen når den er tilbake.", 409);
     const l = await changeClub(db, leagueId, inv.club_id, now, (c, lg) => {
       if (c.invite?.code !== code) return "Koden er ikke gyldig lenger.";
       const err = addMember(c, { user: user.id, name, role: (ROLES.includes(inv.role) ? inv.role : "coach") as ClubRole, since: lg.season });
@@ -229,30 +292,25 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
     if (typeof clean === "string") throw new Fail(clean);
     const mode: LeagueMode = body.mode === "normal" ? "normal" : "test";
     const clubId = `c-${user.id.slice(0, 8)}`;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const { data: open } = await db.from("leagues").select("*").eq("mode", mode).eq("division", 5).eq("finished", false).order("created_at", { ascending: false }).limit(5);
-      let l = (open ?? []).map(toRow).find((x: LeagueRow) => canJoin(x, now));
-      let fresh = false;
-      if (!l) {
-        const id = `L${now.toString(36)}`;
-        l = { ...newLeague({ id, mode, division: 5, season: 1, seed: `${id}-${crypto.randomUUID()}`, now }), version: 0, finished: false };
-        fresh = true;
-      }
-      try {
-        const managerName = cleanName(body.managerName) || (user.email ?? "").split("@")[0]!.slice(0, 20) || "Manager";
-        addHuman(l!.doc, { id: clubId, name: clean.name, short: clean.short, color: clean.color, owner: user.id, managerName });
-      } catch (e) {
-        throw new Fail((e as Error).message === "Name taken" ? "Navnet er tatt i denne ligaen." : "Ligaen er full.");
-      }
-      if (fresh) {
-        const { error } = await db.from("leagues").insert({ id: l!.id, mode, division: 5, season: 1, doc: l!.doc, kickoffs: l!.kickoffs, version: 1 });
-        if (error) continue;
-      } else if (!(await saveLeague(db, l!))) continue;
-      const { error } = await db.from("memberships").insert({ user_id: user.id, league_id: l!.id, club_id: clubId });
-      if (error) throw new Fail("Kunne ikke lagre klubben.", 500);
-      return { world: viewFor(l!, clubId, user.id), league: meta(l!, now) };
-    }
-    throw new Fail("Prøv igjen om et øyeblikk.", 409);
+    const managerName = cleanName(body.managerName) || (user.email ?? "").split("@")[0]!.slice(0, 20) || "Manager";
+    const l = await placeInLeague(db, mode, 5, now, (doc) => {
+      addHuman(doc, { id: clubId, name: clean.name, short: clean.short, color: clean.color, owner: user.id, managerName });
+    });
+    const { error } = await db.from("memberships").insert({ user_id: user.id, league_id: l.id, club_id: clubId });
+    if (error) throw new Fail("Kunne ikke lagre klubben.", 500);
+    return { world: viewFor(l, clubId, user.id), league: meta(l, now) };
+  }
+
+  if (action === "pause") {
+    if (!m) throw new Fail("Du har ingen klubb ennå.", 404);
+    const on = !!body.on;
+    const l = await changeClub(db, m.league_id, m.club_id, now, (c, lg) => {
+      if (roleOf(c, user.id) !== "owner") return "Bare eieren kan sette klubben på pause.";
+      if (on) c.pause = { season: lg.season + 1 };
+      else delete c.pause;
+      return null;
+    });
+    return { ok: true, message: on ? `Klubben står over sesong ${l.season + 1}.` : "Pausen er tatt bort.", world: await viewWithMembers(db, l, m.club_id, user.id), league: meta(l, now) };
   }
 
   if (!m) throw new Fail("Du har ingen klubb ennå.", 404);

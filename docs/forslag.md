@@ -119,10 +119,8 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 ## 7. Det som ikke er bygget ennå
 
 - Overføre treningsligaen fra nettleseren til en online klubb.
-- Varsler (e-post eller push) før avspark.
-- Klubb med flere medlemmer og roller.
-- Pause av klubb.
-- Battle pass, kjøp og skins.
+- Varsler på e-post eller push før avspark. I spillet viser bjella siste nytt.
+- Kjøp av premium-sporet i sesongpasset.
 
 ## 8. Online liga (bygget)
 
@@ -212,3 +210,25 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 - **Treningsligaen:** cupkampen din kommer før neste ligarunde. Cuprunder du ikke er med i, spilles av seg selv.
 - **Online:** testligaen holder av et ekstra tidsrom på 10 minutter etter runde 5, 10, 15 og 18. Vanlig liga spiller cupen lørdag kl. 13:00. Sesongen er ferdig først når finalen er spilt.
 - Turneringer med pengepremier (ekte penger) venter. De krever regler for premier, aldersgrense og identitetssjekk.
+
+## Profil, historikk og æresgalleri (valgte standarder)
+
+- Profil viser navnet ditt i klubben, rollen, nivået i sesongpasset og klubbens samlede ligarekord (alle sesonger pluss den som spilles).
+- Troféskapet fylles av seg selv: seriemester (1. plass), opprykk og Fjordcupen.
+- En spiller som legger opp etter minst tre sesonger i klubben kommer i æresgalleriet med sesonger, kamper og mål.
+- Tabellen «Sesonger» viser divisjon, plass, rekord og mål for hver ferdige sesong.
+- Bjella øverst viser siste nytt fra klubben. Prikken betyr at noe er nytt siden sist du så.
+
+## Pause (valgte standarder)
+
+- Bare online klubber. Eieren slår på pause under Profil når som helst i sesongen. Den gjelder neste sesong og kan angres til sesongen er ferdig.
+- Når sesongen er over, tas klubben ut av ligasystemet og fryses: ingen kamper, aldring, lønn eller marked.
+- Eieren henter klubben tilbake med «Kom tilbake nå» under Logg inn. Klubben går inn i neste liga som ikke har startet, i stedet for en KI-klubb.
+- Plassen i divisjonen holdes i én måned. Deretter går klubben én divisjon ned per ekstra måned, aldri lavere enn divisjon 5.
+- Har ingen i klubben logget inn på 30 dager når sesongen er over, settes klubben på pause av seg selv.
+
+## Økonomi i minus og nedrykk (valgte standarder)
+
+- En klubb i minus kan ikke by, fordi budet må dekkes av kassa.
+- Etter 7 kampdager på rad i minus legges den beste spilleren ut på auksjon (aldri eneste keeper, og bare hvis stallen har mer enn 8).
+- Ved nedrykk får klubben overgangsstøtte i én sesong: halve forskjellen i inntekt mellom divisjonene, fordelt på kampdagene.

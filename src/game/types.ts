@@ -59,6 +59,8 @@ export interface SquadPlayer {
   dev?: Partial<Record<keyof Ratings, number>>;
   /** Skill points gained this season, shown in the squad screen. */
   seasonGrowth?: number;
+  /** Time at this club, counted at each season's end. */
+  career?: { seasons: number; games: number; goals: number };
 }
 
 export type ManagerKind = "me" | "habit" | "smart";
@@ -96,7 +98,7 @@ export interface Facilities {
   project?: { kind: Facility; level: number; season: number; readyAfterRound: number };
 }
 
-export type LedgerKind = "tickets" | "sponsor" | "tv" | "prize" | "wages" | "upkeep" | "build" | "sale" | "purchase";
+export type LedgerKind = "tickets" | "sponsor" | "tv" | "prize" | "wages" | "upkeep" | "build" | "sale" | "purchase" | "support";
 
 export interface LedgerEntry {
   season: number;
@@ -211,10 +213,20 @@ export interface Club {
   members?: Member[];
   /** Titles won: league, cup, promotion. */
   honours?: Honour[];
+  /** One line per finished season. Human clubs only. */
+  career?: { season: number; division: number; position: number; w: number; d: number; l: number; gf: number; ga: number }[];
+  /** Hall of fame: players who retired after a long time at the club. */
+  legends?: { name: string; pos: Pos; seasons: number; games: number; goals: number; retired: number }[];
   /** Season pass progress. Human clubs only. */
   pass?: ClubPass;
   /** Rewards the club owns (kept across seasons) and what it wears. Looks only. */
   cosmetics?: { owned: string[]; kit?: string; badge?: string };
+  /** Online: the club sits out this season (asked for during the season before). */
+  pause?: { season: number };
+  /** Relegation support: extra income per round in the season after a relegation. */
+  support?: { season: number; perRound: number };
+  /** Rounds in a row the club has ended with negative cash. */
+  minusRounds?: number;
   /** Open invite code and the role it gives (server only; the owner sees it in World.me). */
   invite?: { code: string; role: ClubRole };
   /** Stadium and training ground. Missing means level 1 of both. */

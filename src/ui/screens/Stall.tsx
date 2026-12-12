@@ -3,14 +3,13 @@
 import { RoleNote } from "./Members";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club } from "@/ui/mock/club";
 import { myClub } from "@/game/league";
 import { canList } from "@/game/market";
 import { valueFor, wageFor, wageLimit } from "@/game/economy";
 import { POS_LABEL } from "@/game/players";
 import { ROUNDS, type SquadPlayer as MockPlayer, type SquadRole } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
-import { kits } from "@/ui/mock/content";
+import { kitOf } from "@/ui/kit/look";
 import { Portrait } from "@/ui/kit/art";
 import { AttrBar, Coins, FormBar, nf, Panel, Segmented, SkillBadge, Sticker } from "@/ui/kit/ui";
 import { ageRate, expectedPerRound, FOCUS_LABEL, focusOptions, INTENSITIES, INTENSITY_LABEL, potentialLabel, TRAINING } from "@/game/training";
@@ -53,7 +52,8 @@ function ageNote(age: number) {
 }
 
 function Row({ p, selected, onSelect, onHover }: { p: MockPlayer; selected: boolean; onSelect: () => void; onHover: (h: boolean) => void }) {
-  const kit = kits[club.kitId]!;
+  const { world } = useWorld();
+  const kit = kitOf(myClub(world));
   const k = p.pos === "K" ? kit.keeper : kit.outfield;
   return (
     <button className={`srow${selected ? " is-sel" : ""}`} onClick={onSelect} onMouseEnter={() => onHover(true)} onMouseLeave={() => onHover(false)}>

@@ -10,7 +10,7 @@ Gjennomgått 12. desember 2026 på grenen med økonomi (PR #8). Rekkefølgen und
 - Online liga med fast avspark, kampen går uten at du er pålogget, alle i runden ser samme kamp.
 - Trening og utvikling, form og slitasje, overgangsmarked med auksjon, lønn mot inntekt, anlegg.
 
-## Mangler (bygges nå)
+## Bygget i denne runden
 
 | # | Del av spillet | Hva er mock eller borte i dag | Plan |
 |---|---|---|---|

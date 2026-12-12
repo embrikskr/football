@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { countdown, dayLabel, nextKickoff } from "./time";
-import { liveNow } from "@/ui/mock/club";
 import { CUP_AFTER, cupDue, cupTieFor, inCup, nextCupRound } from "@/game/cupDraw";
 import { cupWhen } from "@/ui/screens/Cup";
 import { passFor, tierOf } from "@/game/pass";
@@ -200,6 +199,7 @@ export function HubScreen() {
   const me = myClub(world);
   const kickAt = online?.league.kickoffs[world.round];
   const serverNow = now && online ? new Date(now.getTime() + online.offset) : now;
+  const roundLive = !!kickAt && !!serverNow && serverNow.getTime() >= kickAt && serverNow.getTime() < kickAt + 5 * 60_000;
   // The cup tie comes first when it is the manager's next match.
   const ci = nextCupRound(world);
   const myTie = ci >= 0 && cupTieFor(world, ci, world.myId);
@@ -208,7 +208,9 @@ export function HubScreen() {
   return (
     <main className="hub">
       <header className="hub__intro">
-        <span className="eyebrow">Fjordarena · sesong {world.season}</span>
+        <span className="eyebrow">
+          Divisjon {world.division} · sesong {world.season}
+        </span>
         <h1 className="hub__title">{me.name}</h1>
         <p className="muted">
           Startfemmer i {me.tactics.formation}. Klikk på en spiller for å se kortet.
@@ -220,7 +222,15 @@ export function HubScreen() {
           Spill treningskamp
         </Link>
         <span className="hub__live">
-          <span className="live-dot" /> {nf.format(liveNow.matches)} kamper pågår
+          {roundLive ? (
+            <>
+              <span className="live-dot" /> {world.schedule[world.round]?.length ?? 5} kamper pågår i divisjonen
+            </>
+          ) : online ? (
+            `Runde ${Math.min(world.round + 1, ROUNDS)} av ${ROUNDS}`
+          ) : (
+            `Treningsliga · runde ${Math.min(world.round + 1, ROUNDS)} av ${ROUNDS}`
+          )}
         </span>
       </div>
 

@@ -2,16 +2,17 @@ import { prepareTeam, smartController, teamStrength } from "@/engine/ai";
 import { createRng } from "@/engine/rng";
 import { simulateMatch, type Controller } from "@/engine/simulate";
 import type { MatchInput, MatchResult, Side, TeamInput } from "@/engine/types";
-import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, prizeFor, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
+import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, MINUS_ROUNDS, prizeFor, relegationSupport, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
 import { manOfTheMatch, matchGrades } from "./grades";
 import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
-import { resolveAuctions } from "./market";
+import { listPlayer, resolveAuctions } from "./market";
 import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
 import { awardMatch, factsFor, weekOf } from "./pass";
 import { newCup, playsCupWeek } from "./cupDraw";
-import { book, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
+import { addSeasonToCareer, closeSeason, retire } from "./career";
+import { book, clubCash, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
   id: string;
@@ -219,8 +220,10 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
       crowds[c.id] = g.crowd;
       book(next, c.id, "tickets", g.money, `${g.crowd.toLocaleString("nb-NO")} tilskuere`);
     }
+    if (c.support?.season === next.season) book(next, c.id, "support", c.support.perRound);
     book(next, c.id, "wages", -Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
     book(next, c.id, "upkeep", -upkeepPerRound(c));
+    c.minusRounds = clubCash(next, c.id) < 0 ? (c.minusRounds ?? 0) + 1 : 0;
   }
   const buildNews = finishProjects(next, round);
   const passNews = awardRound(next, all, round, false);
@@ -250,9 +253,29 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
 
   next.round = round + 1;
   const marketNews = resolveAuctions(next, round);
+  marketNews.push(...forcedSales(next));
   next.auctions.push(...makeFreeAgents(next.seed, next.round, next.season, DIVISION_LEVEL[next.division] ?? 60, 2));
   next.news = [...news, ...marketNews, ...next.news].slice(0, 12);
   return next;
+}
+
+/**
+ * A club that has been in the red for MINUS_ROUNDS rounds in a row must sell:
+ * its dearest player goes on auction. Mutates `w`, returns news for `w.myId`.
+ */
+export function forcedSales(w: World): News[] {
+  const news: News[] = [];
+  for (const c of w.clubs) {
+    if (c.ai || (c.minusRounds ?? 0) < MINUS_ROUNDS) continue;
+    if (w.auctions.some((a) => a.sellerId === c.id)) continue;
+    const dearest = [...c.players].filter((p) => p.pos !== "K" || c.players.filter((x) => x.pos === "K").length > 1).sort((a, b) => b.skill - a.skill)[0];
+    if (!dearest || c.players.length <= 8) continue;
+    const listed = listPlayer({ ...w, myId: c.id }, dearest.id);
+    w.auctions = listed.auctions;
+    w.clubs = listed.clubs;
+    if (c.id === w.myId) news.push({ id: `n-forced-${w.season}-${w.round}`, kind: "marked", title: `${dearest.name} er lagt ut for salg`, detail: `Klubben har vært i minus i ${MINUS_ROUNDS} runder. Den dyreste spilleren må selges.` });
+  }
+  return news;
 }
 
 /** Season pass XP for every human club that played. Returns news about unlocked rewards for `w.myId`. */
@@ -311,9 +334,11 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   const promoted = position <= 2 && next.division > 1;
   const relegated = position >= 9 && next.division < 5;
   next.history.push({ season: next.season, division: next.division, position });
+  closeSeason(myClub(next), table[position - 1], position, next.division, next.season);
   if (promoted) next.division--;
   if (relegated) next.division++;
   next.season++;
+  if (relegated) myClub(next).support = { season: next.season, perRound: relegationSupport(next.division - 1, next.division) };
 
   const me = myClub(next);
   const { retired, academy } = ageClub(me, next.seed, next.season, next.division);
@@ -344,10 +369,12 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
 export function ageClub(me: Club, seed: string, season: number, division: number): { retired: string[]; academy?: string } {
   const rng = createRng(`${seed}/s${season}/${me.id}/ageing`);
   const retired: string[] = [];
-  me.players = me.players.flatMap((p) => {
+  me.players = me.players.flatMap((x) => {
+    const p = addSeasonToCareer(x);
     const age = p.age + 1;
     if (age >= 35 || (age >= 33 && rng.chance(0.4))) {
       retired.push(p.name);
+      retire(me, p, season - 1);
       return [];
     }
     // Growth happens through training during the season (training.ts). Here only decline from 30.

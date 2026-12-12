@@ -15,6 +15,8 @@ import { CHUNK_MS, FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type Co
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game/create";
 import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPrizes } from "@/game/league";
 import { roundRobin } from "@/game/schedule";
+import { closeSeason } from "@/game/career";
+import { relegationSupport } from "@/game/economy";
 import { CUP_AFTER, cupMatch, newCup, nextCupRound, playCupRound } from "@/game/cup";
 import { draw } from "@/game/cupDraw";
 import { normaliseRoles } from "@/game/players";
@@ -196,6 +198,27 @@ export function addHuman(doc: World, club: { id: string; name: string; short: st
   if (doc.cup) doc.cup = newCup(doc, doc.cup.rounds.map((r) => r.kickoff!));
   return human;
 }
+
+/** Puts an existing club (back from a pause) in place of a computer club. Mutates the document. */
+export function placeClub(doc: World, c: Club): void {
+  const slot = [...doc.clubs].reverse().find((x) => x.ai);
+  if (!slot) throw new Error("League is full");
+  if (doc.clubs.some((x) => x.name.toLowerCase() === c.name.toLowerCase() && !x.ai)) throw new Error("Name taken");
+  const back: Club = { ...c, players: normaliseRoles(c.players.map((p) => ({ ...p, form: 100, eligibleFromRound: 0 }))) };
+  delete back.pause;
+  doc.clubs = doc.clubs.map((x) => (x.id === slot.id ? back : x));
+  doc.schedule = doc.schedule.map((r) => r.map(([h, a]) => [h === slot.id ? back.id : h, a === slot.id ? back.id : a] as [string, string]));
+  if (doc.cup) doc.cup = newCup(doc, doc.cup.rounds.map((r) => r.kickoff!));
+}
+
+/** Months away cost divisions: the place is kept for one season, then one division down per extra season. */
+export function divisionAfterPause(division: number, parkedAt: number, now: number): number {
+  const seasons = Math.max(1, Math.ceil((now - parkedAt) / (30 * 86_400_000)));
+  return Math.min(5, division + Math.max(0, seasons - 1));
+}
+
+/** Days without anyone from the club opening the game before it is paused automatically. */
+export const AUTO_PAUSE_DAYS = 30;
 
 /**
  * The league as one manager sees it: their club is "my club", their money is
@@ -480,7 +503,9 @@ export function endSeason(l: LeagueRow): { division: number; club: Club; positio
       const position = table.findIndex((r) => r.id === c.id) + 1;
       const division = position <= 2 && l.division > 1 ? l.division - 1 : position >= 9 && l.division < 5 ? l.division + 1 : l.division;
       const club = structuredClone(c);
+      closeSeason(club, table[position - 1], position, l.division, l.season);
       ageClub(club, l.doc.seed, l.season + 1, division);
+      if (division > l.division) club.support = { season: l.season + 1, perRound: relegationSupport(l.division, division) };
       return { division, club, position };
     });
 }

@@ -143,3 +143,25 @@ describe("player orders in the game layer", () => {
     expect(input.tactics.orders).toEqual({ [fwd.id]: { line: "forward" } });
   });
 });
+
+describe("money trouble", () => {
+  it("puts the best player up for sale after seven rounds in the red", () => {
+    let w = fresh();
+    w.cash = -50_000;
+    myClub(w).cash = -50_000;
+    for (let r = 0; r < 7; r++) w = finishRound(w);
+    const listed = w.auctions.filter((a) => a.sellerId === w.myId);
+    expect(myClub(w).minusRounds).toBeGreaterThanOrEqual(7);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.player.skill).toBe(Math.max(...myClub(w).players.map((p) => p.skill)));
+  });
+
+  it("pays relegation support for one season", async () => {
+    const { relegationSupport } = await import("./economy");
+    expect(relegationSupport(4, 5)).toBeGreaterThan(0);
+    let w = fresh();
+    myClub(w).support = { season: 1, perRound: 1234 };
+    w = finishRound(w);
+    expect((myClub(w).ledger ?? []).some((l) => l.kind === "support" && l.amount === 1234)).toBe(true);
+  });
+});

@@ -7,7 +7,7 @@ import { myClub } from "@/game/league";
 import { Crest } from "@/ui/kit/art";
 import { Panel } from "@/ui/kit/ui";
 import { useWorld } from "@/ui/state/world";
-import { api, onlineAvailable, supabase } from "./api";
+import { api, onlineAvailable, supabase, type PausedInfo } from "./api";
 import { kickoffLabel } from "./time";
 import "./online.css";
 
@@ -27,6 +27,7 @@ export function LoginScreen() {
     );
   }
   if (online) return <Signed />;
+  if (account?.paused) return <PausedClub info={account.paused} onDone={reloadAccount} />;
   if (account?.needsClub) return <NewClub onDone={reloadAccount} />;
   return <EmailStep hasLocal={world.round > 0} />;
 }
@@ -191,6 +192,46 @@ function NewClub({ onDone }: { onDone: () => Promise<void> }) {
           </>
           )}
         </form>
+      </Panel>
+    </main>
+  );
+}
+
+function PausedClub({ info, onDone }: { info: PausedInfo; onDone: () => Promise<void> }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const back = async () => {
+    setBusy(true);
+    try {
+      await api.resume();
+      await onDone();
+      router.push("/");
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <main className="page login">
+      <Panel eyebrow={info.reason === "inactive" ? "Satt på pause etter 30 dager uten innlogging" : "Klubben står over en sesong"} title={info.name} className="login__card rise">
+        <div className="login__crest">
+          <Crest short={info.short} primary={info.color} secondary="#ffffff" size={64} />
+        </div>
+        <p>
+          Klubben er fryst: ingen kamper, aldring, lønn eller marked. {info.division === info.wasDivision ? `Plassen i divisjon ${info.division} holdes.` : `Klubben starter i divisjon ${info.division} når den kommer tilbake (var i divisjon ${info.wasDivision}).`}
+        </p>
+        {info.owner ? (
+          <>
+            {err && <p className="login__err">{err}</p>}
+            <button className="btn btn--lime" disabled={busy} onClick={() => void back()}>
+              {busy ? "Henter klubben …" : "Kom tilbake nå"}
+            </button>
+            <p className="muted small">Klubben går inn i neste liga som ikke har startet, i stedet for en KI-klubb.</p>
+          </>
+        ) : (
+          <p className="muted small">Eieren henter klubben tilbake.</p>
+        )}
       </Panel>
     </main>
   );
