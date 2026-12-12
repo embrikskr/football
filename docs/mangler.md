@@ -27,7 +27,7 @@ Gjennomgått 12. desember 2026 på grenen med økonomi (PR #8). Rekkefølgen und
 - **Turneringer med pengepremier.** Krever identitetssjekk, aldersgrense og regler for premier. Første versjon gir bare skins, som designdokumentet anbefaler.
 - **Publisering på Vercel.** Lager et prosjekt på din konto.
 - **Varsler på e-post eller push.** Trenger en e-posttjeneste eller push-nøkler.
-- **Oppdatering av serveren (Supabase).** Hver ny versjon av spillserveren må du godkjenne før den legges ut.
+- **Nettligaen er satt på vent (12.12.2026).** Supabase-prosjektet "femmer" er borte. Spillet kjører bare lokal treningsliga. Serverkoden og migrasjonene 0001–0005 ligger klare i repoet. For å starte igjen: lag et nytt Supabase-prosjekt, kjør migrasjonene, legg ut funksjonen "game" og fyll inn `.env`.
 
 ## Senere
 
