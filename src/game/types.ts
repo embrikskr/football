@@ -107,6 +107,30 @@ export interface LedgerEntry {
   note?: string;
 }
 
+/** Owner: everything. Coach: tactics, squad, training, live orders. Director: market and facilities. */
+export type ClubRole = "owner" | "coach" | "director";
+
+export interface Member {
+  /** Signed-in user id. Server only: the browser sees publicMembers(). */
+  user: string;
+  name: string;
+  role: ClubRole;
+  /** Season the member joined. */
+  since: number;
+  /** Last time the member opened the game, ms since epoch. */
+  seen?: number;
+}
+
+/** A member as the browser sees it. */
+export interface PublicMember {
+  id: string;
+  name: string;
+  role: ClubRole;
+  since: number;
+  me: boolean;
+  seen?: number;
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -124,6 +148,10 @@ export interface Club {
   cash?: number;
   /** Signed-in owner of a human club (server only). */
   owner?: string;
+  /** Everyone who runs the club, with roles (server only; see World.me). */
+  members?: Member[];
+  /** Open invite code and the role it gives (server only; the owner sees it in World.me). */
+  invite?: { code: string; role: ClubRole };
   /** Stadium and training ground. Missing means level 1 of both. */
   facilities?: Facilities;
   /** Recent money in and out for a human club, newest last. */
@@ -204,6 +232,8 @@ export interface World {
   news: News[];
   /** Ids of matches the manager has watched, so the hub can show "new result". */
   history: { season: number; division: number; position: number }[];
+  /** Online: who is looking, their role and the club's members. Missing in the local game. */
+  me?: { role: ClubRole; name: string; members: PublicMember[]; invite?: { code: string; role: ClubRole } };
 }
 
 export const ROUNDS = 18;

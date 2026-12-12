@@ -19,7 +19,9 @@ describe("game edge function", () => {
     expect(a.league.id).toBe(b.league.id); // both join the same open league
     expect(a.world.myId).toBe("c-aaaaaaaa");
     expect(b.world.clubs.filter((c: Any) => !c.ai)).toHaveLength(2);
-    expect(JSON.stringify(b.world)).not.toContain("owner");
+    expect(JSON.stringify(b.world.clubs)).not.toContain("owner");
+    expect(JSON.stringify(b.world)).not.toContain("bbbbbbbb-2222");
+    expect(b.world.me.role).toBe("owner");
     await expect(handle(db, "tokA", { action: "create", name: "X", short: "X", color: "#000000" }, T0)).rejects.toThrow("allerede");
 
     // Saving tactics goes through the server.
@@ -79,5 +81,46 @@ describe("game edge function", () => {
     expect(me.world.season).toBe(2);
     expect(me.world.round).toBe(0);
     expect(me.world.clubs.find((c: Any) => c.id === "c-aaaaaaaa")).toBeTruthy();
+  });
+
+  it("lets the owner invite members with roles, and checks the role on every action", async () => {
+    const db = fakeDb({ tokA: "aaaaaaaa-1111", tokC: "cccccccc-3333", tokD: "dddddddd-4444" });
+    const a: Any = await handle(db, "tokA", { action: "create", name: "Fjellstad IL", short: "FIL", color: "#3366aa", mode: "test", managerName: "Embrik" }, T0);
+    expect(a.world.me.members).toHaveLength(1);
+    expect(a.world.me.members[0].name).toBe("Embrik");
+
+    const inv: Any = await handle(db, "tokA", { action: "invite", role: "director" }, T0 + 100);
+    const code = inv.world.me.invite.code;
+    expect(code).toMatch(/^[A-Z2-9]{8}$/);
+    await expect(handle(db, "tokC", { action: "join", code: "WRONGCOD" }, T0 + 200)).rejects.toThrow("Fant ingen");
+
+    const c: Any = await handle(db, "tokC", { action: "join", code, managerName: "Siri" }, T0 + 300);
+    expect(c.world.myId).toBe(a.world.myId);
+    expect(c.world.me.role).toBe("director");
+    expect(c.world.me.invite).toBeUndefined();
+    // The code is used up.
+    await expect(handle(db, "tokD", { action: "join", code }, T0 + 400)).rejects.toThrow();
+
+    // A director may bid but not change tactics.
+    const me = c.world.clubs.find((x: Any) => x.id === c.world.myId);
+    await expect(handle(db, "tokC", { action: "act", payload: { type: "saveTactics", tactics: me.tactics, rules: [], captain: "" } }, T0 + 500)).rejects.toThrow("Rollen");
+    const seller = me.players.find((p: Any) => p.pos === "SP");
+    const listed: Any = await handle(db, "tokC", { action: "act", payload: { type: "listPlayer", playerId: seller.id } }, T0 + 600);
+    expect(listed.ok, listed.message).toBe(true);
+    // ... and cannot invite.
+    await expect(handle(db, "tokC", { action: "invite", role: "coach" }, T0 + 700)).rejects.toThrow("eieren");
+
+    // The owner makes Siri coach; then she may save tactics.
+    const siri = a.world.me.members.length === 1 ? (await handle(db, "tokA", { action: "me" }, T0 + 800) as Any).world.me.members.find((m: Any) => m.name === "Siri") : null;
+    await handle(db, "tokA", { action: "member", op: "role", target: siri.id, role: "coach" }, T0 + 900);
+    const saved: Any = await handle(db, "tokC", { action: "act", payload: { type: "saveTactics", tactics: { ...me.tactics, press: "high" }, rules: [], captain: "" } }, T0 + 1000);
+    expect(saved.ok).toBe(true);
+
+    // The owner cannot leave; Siri can.
+    const owner = saved.world.me.members.find((m: Any) => m.role === "owner");
+    await expect(handle(db, "tokA", { action: "member", op: "remove", target: owner.id }, T0 + 1100)).rejects.toThrow("Eieren");
+    const left: Any = await handle(db, "tokC", { action: "member", op: "remove", target: siri.id }, T0 + 1200);
+    expect(left.left).toBe(true);
+    expect(await handle(db, "tokC", { action: "me" }, T0 + 1300)).toEqual({ needsClub: true });
   });
 });

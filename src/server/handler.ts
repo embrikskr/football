@@ -7,7 +7,9 @@
 import { MATCH_LENGTH_MS } from "@/engine/types";
 import { applyAction, type Action } from "@/game/actions";
 import { POS_TO_ENGINE } from "@/game/players";
-import type { World } from "@/game/types";
+import type { Club, World } from "@/game/types";
+import { addMember, canDo, changeRole, cleanName, inviteCode, memberKey, membersOf, removeMember, roleOf, ROLES } from "@/game/members";
+import type { ClubRole } from "@/game/types";
 import { addHuman, advance, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -130,7 +132,36 @@ async function userOf(db: Db, token: string) {
 
 async function membershipOf(db: Db, userId: string) {
   const { data } = await db.from("memberships").select("*").eq("user_id", userId).maybeSingle();
-  return data as { league_id: string; club_id: string } | null;
+  return data as { league_id: string; club_id: string; last_seen?: string | number | null } | null;
+}
+
+/** The manager's view, with when each member last opened the game. */
+async function viewWithMembers(db: Db, l: LeagueRow, clubId: string, userId: string): Promise<World> {
+  const w = viewFor(l, clubId, userId);
+  if (w.me) {
+    const { data } = await db.from("memberships").select("user_id, last_seen").eq("club_id", clubId);
+    const c = l.doc.clubs.find((x) => x.id === clubId)!;
+    const seen = new Map<string, number>();
+    for (const r of (data ?? []) as { user_id: string; last_seen?: string | number | null }[]) {
+      const m = membersOf(c).find((x) => x.user === r.user_id);
+      if (m && r.last_seen) seen.set(memberKey(m), typeof r.last_seen === "number" ? r.last_seen : Date.parse(r.last_seen));
+    }
+    w.me.members = w.me.members.map((m) => (seen.has(m.id) ? { ...m, seen: seen.get(m.id)! } : m));
+  }
+  return w;
+}
+
+/** Runs a change to my club's document and saves it, retrying on conflicts. */
+async function changeClub(db: Db, leagueId: string, clubId: string, now: number, fn: (c: Club, l: LeagueRow) => string | null) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const l = await tickLeague(db, leagueId, now);
+    const c = l.doc.clubs.find((x) => x.id === clubId);
+    if (!c) throw new Fail("Fant ikke klubben.", 404);
+    const err = fn(c, l);
+    if (err) throw new Fail(err);
+    if (await saveLeague(db, l)) return l;
+  }
+  throw new Fail("Prøv igjen om et øyeblikk.", 409);
 }
 
 function meta(l: LeagueRow, now: number) {
@@ -154,7 +185,30 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
   if (action === "me") {
     if (!m) return { needsClub: true };
     const l = await tickLeague(db, m.league_id, now);
-    return { world: viewFor(l, m.club_id), league: meta(l, now) };
+    await db.from("memberships").update({ last_seen: new Date(now).toISOString() }).eq("user_id", user.id);
+    return { world: await viewWithMembers(db, l, m.club_id, user.id), league: meta(l, now) };
+  }
+
+  if (action === "join") {
+    if (m) throw new Fail("Du har allerede en klubb.");
+    const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const name = cleanName(body.managerName) || (user.email ?? "").split("@")[0]!.slice(0, 20) || "Manager";
+    const { data: inv } = await db.from("invites").select("*").eq("code", code).maybeSingle();
+    if (!inv) throw new Fail("Fant ingen klubb med den koden.", 404);
+    const { data: host } = await db.from("memberships").select("*").eq("club_id", inv.club_id).limit(1);
+    const leagueId = (host ?? [])[0]?.league_id as string | undefined;
+    if (!leagueId) throw new Fail("Klubben finnes ikke lenger.", 404);
+    const l = await changeClub(db, leagueId, inv.club_id, now, (c, lg) => {
+      if (c.invite?.code !== code) return "Koden er ikke gyldig lenger.";
+      const err = addMember(c, { user: user.id, name, role: (ROLES.includes(inv.role) ? inv.role : "coach") as ClubRole, since: lg.season });
+      if (err) return err;
+      delete c.invite;
+      return null;
+    });
+    await db.from("invites").update({ used_by: user.id }).eq("code", code);
+    const { error } = await db.from("memberships").insert({ user_id: user.id, league_id: leagueId, club_id: inv.club_id });
+    if (error) throw new Fail("Kunne ikke bli med i klubben.", 500);
+    return { world: await viewWithMembers(db, l, inv.club_id, user.id), league: meta(l, now) };
   }
 
   if (action === "create") {
@@ -173,7 +227,8 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
         fresh = true;
       }
       try {
-        addHuman(l!.doc, { id: clubId, name: clean.name, short: clean.short, color: clean.color, owner: user.id });
+        const managerName = cleanName(body.managerName) || (user.email ?? "").split("@")[0]!.slice(0, 20) || "Manager";
+        addHuman(l!.doc, { id: clubId, name: clean.name, short: clean.short, color: clean.color, owner: user.id, managerName });
       } catch (e) {
         throw new Fail((e as Error).message === "Name taken" ? "Navnet er tatt i denne ligaen." : "Ligaen er full.");
       }
@@ -183,19 +238,55 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
       } else if (!(await saveLeague(db, l!))) continue;
       const { error } = await db.from("memberships").insert({ user_id: user.id, league_id: l!.id, club_id: clubId });
       if (error) throw new Fail("Kunne ikke lagre klubben.", 500);
-      return { world: viewFor(l!, clubId), league: meta(l!, now) };
+      return { world: viewFor(l!, clubId, user.id), league: meta(l!, now) };
     }
     throw new Fail("Prøv igjen om et øyeblikk.", 409);
   }
 
   if (!m) throw new Fail("Du har ingen klubb ennå.", 404);
 
+  if (action === "invite") {
+    const role = (ROLES.includes(body.role as ClubRole) && body.role !== "owner" ? body.role : "coach") as ClubRole;
+    const code = inviteCode(crypto.getRandomValues(new Uint8Array(8)));
+    const l = await changeClub(db, m.league_id, m.club_id, now, (c) => {
+      if (roleOf(c, user.id) !== "owner") return "Bare eieren kan invitere.";
+      if (membersOf(c).length >= 5) return "Klubben er full.";
+      c.invite = { code, role };
+      return null;
+    });
+    await db.from("invites").delete().eq("club_id", m.club_id);
+    await db.from("invites").insert({ code, club_id: m.club_id, role, created_by: user.id });
+    return { ok: true, message: "Ny invitasjonskode er laget.", world: await viewWithMembers(db, l, m.club_id, user.id), league: meta(l, now) };
+  }
+
+  if (action === "member") {
+    const target = String(body.target ?? "");
+    const op = body.op === "remove" ? "remove" : "role";
+    let removed: string | null = null;
+    const l = await changeClub(db, m.league_id, m.club_id, now, (c) => {
+      const t = membersOf(c).find((x) => memberKey(x) === target);
+      if (op === "remove") {
+        const err = removeMember(c, user.id, target);
+        if (!err && t) removed = t.user;
+        return err;
+      }
+      return changeRole(c, user.id, target, body.role as ClubRole);
+    });
+    if (removed) await db.from("memberships").delete().eq("user_id", removed);
+    if (removed === user.id) return { left: true };
+    return { ok: true, message: op === "remove" ? "Medlemmet er fjernet." : "Rollen er endret.", world: await viewWithMembers(db, l, m.club_id, user.id), league: meta(l, now) };
+  }
+
   if (action === "act") {
     for (let attempt = 0; attempt < 4; attempt++) {
       const l = await tickLeague(db, m.league_id, now);
+      const c = l.doc.clubs.find((x) => x.id === m.club_id);
+      const role = c ? roleOf(c, user.id) : null;
+      const type = (body.payload as Action | undefined)?.type;
+      if (!role || !type || !canDo(role, type)) throw new Fail("Rollen din i klubben kan ikke gjøre dette.", 403);
       const r = asClub(l, m.club_id, (w) => applyAction(w, body.payload as Action));
-      if (!r.ok) return { ok: false, message: r.message, world: viewFor(l, m.club_id), league: meta(l, now) };
-      if (await saveLeague(db, l)) return { ok: true, message: r.message, world: viewFor(l, m.club_id), league: meta(l, now) };
+      if (!r.ok) return { ok: false, message: r.message, world: viewFor(l, m.club_id, user.id), league: meta(l, now) };
+      if (await saveLeague(db, l)) return { ok: true, message: r.message, world: viewFor(l, m.club_id, user.id), league: meta(l, now) };
     }
     throw new Fail("Prøv igjen om et øyeblikk.", 409);
   }
@@ -212,6 +303,9 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
     const ids = matches.map((x) => x.id);
     let orders: OrderRow[] = (await db.from("match_orders").select("match_id, club_id, chunk, command").in("match_id", ids)).data ?? [];
     if (action === "order") {
+      const c = l.doc.clubs.find((x) => x.id === m.club_id);
+      const role = c ? roleOf(c, user.id) : null;
+      if (!role || !canDo(role, "order")) throw new Fail("Bare trener og eier kan gi ordre under kampen.", 403);
       const side = mine.home === m.club_id ? "home" : "away";
       const cmd = cleanCommand(body.command, mine.input[side].players.map((p) => p.id));
       if (!cmd) throw new Fail("Ugyldig ordre.");
@@ -231,7 +325,7 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
         for (const e of v.events) if (e.type === "goal") score[e.side]++;
         return { home: x.home, away: x.away, score };
       });
-    return { status: view.finished ? "finished" : view.started ? "live" : "waiting", match: view, others, world: viewFor(l, m.club_id), league: meta(l, now) };
+    return { status: view.finished ? "finished" : view.started ? "live" : "waiting", match: view, others, world: viewFor(l, m.club_id, user.id), league: meta(l, now) };
   }
 
   if (action === "replay") {

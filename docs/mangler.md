@@ -1,0 +1,37 @@
+# Hva som mangler: designdokumentet mot koden
+
+Gjennomgått 12. desember 2026 på grenen med økonomi (PR #8). Rekkefølgen under er rekkefølgen vi bygger i.
+
+## Ferdig
+
+- Kampmotor med 15-sekunders biter, formasjoner, press, pasninger, tempo, spillerinstrukser og forhåndsinstrukser.
+- Kampvisning i 2D og 3D, sammendrag, karakterer og «hvorfor det gikk som det gikk».
+- Liga med 10 lag, 18 runder, opprykk og nedrykk, aldring, akademi.
+- Online liga med fast avspark, kampen går uten at du er pålogget, alle i runden ser samme kamp.
+- Trening og utvikling, form og slitasje, overgangsmarked med auksjon, lønn mot inntekt, anlegg.
+
+## Mangler (bygges nå)
+
+| # | Del av spillet | Hva er mock eller borte i dag | Plan |
+|---|---|---|---|
+| 1 | Klubb med flere medlemmer | Profil viser oppdiktede medlemmer | Invitasjonskode, roller (Eier, Trener, Sportssjef), rettigheter sjekket på serveren |
+| 2 | Sesongpass | Nivå, XP, oppdrag og belønninger er faste tall | Ekte XP fra kamper og ukeoppdrag, 30 nivåer, gratis spor som låses opp, drakter som kan tas i bruk |
+| 3 | Cup på lørdag | Hub-kortet og Liga viser en oppdiktet cup | Fjordcupen: utslagscup i hver liga, fire lørdager, finale siste lørdag, straffer ved likt |
+| 4 | Profil og varsler | Navn, statistikk, troféer og «48 kamper pågår» er mock | Ekte tall fra kampene, troféskap, æresgalleri for spillere som legger opp |
+| 5 | Pause av klubb | Bryteren i Profil gjør ingenting | Meld pause før neste sesong (online), klubben fryses en sesong |
+| 6 | Økonomi i minus | Mangler | Klubb i minus kan ikke by. Overgangsstøtte ved nedrykk (halve differansen) |
+
+## Venter på deg (koster penger, lager kontoer eller er vanskelig å angre)
+
+- **Ekte betaling for premium-sporet (Stripe).** Krever en Stripe-konto. Premium-sporet vises, men kjøpsknappen er av til du sier ja.
+- **Turneringer med pengepremier.** Krever identitetssjekk, aldersgrense og regler for premier. Første versjon gir bare skins, som designdokumentet anbefaler.
+- **Publisering på Vercel.** Lager et prosjekt på din konto.
+- **Varsler på e-post eller push.** Trenger en e-posttjeneste eller push-nøkler.
+- **Oppdatering av serveren (Supabase).** Hver ny versjon av spillserveren må du godkjenne før den legges ut.
+
+## Senere
+
+- Avsparkgruppe (18, 20 eller 22) når det finnes flere enn én liga per divisjon.
+- Se kamper i andre ligaer enn din egen direkte.
+- Lønnskrav når spillere presterer eller laget rykker opp.
+- Nye stadioner og steder som innhold (JSON).

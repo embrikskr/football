@@ -335,3 +335,53 @@
     grid-template-columns: 1fr;
   }
 }
+.member__body {
+  flex: 1;
+  min-width: 0;
+}
+.member__tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.input--tiny {
+  padding: 6px 8px;
+  font-size: 13px;
+  width: auto;
+}
+.input--code {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-family: var(--display);
+}
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.invite__code {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--accent);
+}
+.invite__code small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.invite__code b {
+  font-family: var(--display);
+  font-size: 24px;
+  letter-spacing: 0.16em;
+}
+.invite__make {
+  display: flex;
+  gap: 8px;
+}
+.invite__make .btn {
+  flex: 1;
+}

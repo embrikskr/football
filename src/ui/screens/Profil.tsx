@@ -2,17 +2,11 @@
 
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
-import { club, manager, members, trophies } from "@/ui/mock/club";
+import { club, manager, trophies } from "@/ui/mock/club";
+import { Members } from "./Members";
 import { Ball, Crest, Medal, Trophy } from "@/ui/kit/art";
 import { Panel, Segmented, Sticker, Toggle } from "@/ui/kit/ui";
 import "./profil.css";
-
-const ROLE_INFO: Record<string, string> = {
-  Eier: "Alt, også økonomi og invitasjoner",
-  Trener: "Taktikk, bytter og forhåndsinstrukser",
-  Speider: "Bud på markedet innenfor budsjett",
-  Økonomi: "Lønn og salg",
-};
 
 export function ProfilScreen() {
   const [pause, setPause] = useState(false);
@@ -75,24 +69,7 @@ export function ProfilScreen() {
                 <b>{club.founded}</b>
               </div>
             </div>
-            <span className="eyebrow">Medlemmer · {members.length}</span>
-            <div className="members">
-              {members.map((m) => (
-                <div key={m.name} className="member">
-                  <span className="member__av">
-                    {m.name[0]}
-                    <i className={m.online ? "on" : ""} />
-                  </span>
-                  <span className="member__body">
-                    <b>
-                      {m.name} <em className={`role role--${m.role}`}>{m.role}</em>
-                    </b>
-                    <small>{ROLE_INFO[m.role]}</small>
-                  </span>
-                </div>
-              ))}
-            </div>
-            <button className="btn btn--ghost btn--block">{icons.plus} Inviter en venn</button>
+            <Members />
           </Panel>
 
           <Panel eyebrow="Innstillinger" title="Sesong og varsler" className="rise">

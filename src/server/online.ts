@@ -17,6 +17,7 @@ import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPri
 import { roundRobin } from "@/game/schedule";
 import { normaliseRoles } from "@/game/players";
 import { cleanOrders } from "@/game/orders";
+import { membersOf, publicMembers, roleOf } from "@/game/members";
 import { ROUNDS, type Club, type World } from "@/game/types";
 
 export type LeagueMode = "normal" | "test";
@@ -145,7 +146,7 @@ export function cleanClubInput(name: string, short: string, color: string): { na
 }
 
 /** Puts a new human club in the league in place of a computer club. Mutates the document. */
-export function addHuman(doc: World, club: { id: string; name: string; short: string; color: string; owner: string }): Club {
+export function addHuman(doc: World, club: { id: string; name: string; short: string; color: string; owner: string; managerName?: string }): Club {
   const slot = [...doc.clubs].reverse().find((c) => c.ai);
   if (!slot) throw new Error("League is full");
   if (doc.clubs.some((c) => c.name.toLowerCase() === club.name.toLowerCase() && !c.ai)) throw new Error("Name taken");
@@ -165,6 +166,7 @@ export function addHuman(doc: World, club: { id: string; name: string; short: st
     ],
     cash: START_CASH,
     owner: club.owner,
+    members: [{ user: club.owner, name: club.managerName || "Manager", role: "owner", since: doc.season }],
   };
   doc.clubs = doc.clubs.map((c) => (c.id === slot.id ? human : c));
   doc.schedule = doc.schedule.map((r) => r.map(([h, a]) => [h === slot.id ? human.id : h, a === slot.id ? human.id : a] as [string, string]));
@@ -175,28 +177,44 @@ export function addHuman(doc: World, club: { id: string; name: string; short: st
  * The league as one manager sees it: their club is "my club", their money is
  * the cash. The seed is hidden, since it would let anyone predict matches.
  */
-export function viewFor(l: LeagueRow, clubId: string): World {
+export function viewFor(l: LeagueRow, clubId: string, user?: string): World {
   const c = l.doc.clubs.find((x) => x.id === clubId);
   const w = structuredClone(l.doc);
   w.seed = "";
   w.myId = clubId;
   w.cash = c?.cash ?? 0;
-  for (const x of w.clubs) delete x.owner;
+  if (c && user) {
+    const role = roleOf(c, user);
+    const self = membersOf(c).find((m) => m.user === user);
+    if (role) w.me = { role, name: self?.name ?? "Manager", members: publicMembers(c, user), ...(role === "owner" && c.invite ? { invite: c.invite } : {}) };
+  }
+  for (const x of w.clubs) {
+    delete x.owner;
+    delete x.members;
+    delete x.invite;
+  }
   return w;
 }
+
+/** Fields of a club that only the server sees, kept when a manager's view is written back. */
+const SERVER_ONLY = ["owner", "members", "invite"] as const;
 
 /** Runs a manager action as that club, and writes the money back to the club. */
 export function asClub<T extends { world: World }>(l: LeagueRow, clubId: string, fn: (w: World) => T): T {
   const w = viewFor(l, clubId);
   const r = fn(w);
   const doc = structuredClone(r.world);
-  const owners = new Map(l.doc.clubs.map((c) => [c.id, c.owner]));
+  const before = new Map(l.doc.clubs.map((c) => [c.id, c]));
   for (const c of doc.clubs) {
-    const o = owners.get(c.id);
-    if (o) c.owner = o;
+    const old = before.get(c.id);
+    if (!old) continue;
+    for (const k of SERVER_ONLY) {
+      if (old[k] !== undefined) (c as unknown as Record<string, unknown>)[k] = old[k];
+    }
   }
   doc.myId = "";
   doc.cash = 0;
+  delete doc.me;
   l.doc = doc;
   return r;
 }

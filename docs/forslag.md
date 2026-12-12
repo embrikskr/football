@@ -180,3 +180,13 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 5. **Fem nivåer** på stadion og treningsanlegg. Ett prosjekt om gangen, 3 kampdager byggetid, betales ved start.
 6. **Vedlikehold** trekkes hver kampdag og teller mot lønnstaket.
 7. **Premiepenger** etter plassering, betales ved sesongslutt. KI-klubber får ingenting.
+
+## Klubb med flere medlemmer (valgte standarder)
+
+- Tre roller: **Eier** (alt, også medlemmer, invitasjoner og pause), **Trener** (taktikk, laguttak, trening og bytter under kamp) og **Sportssjef** (overgangsmarked og anlegg).
+- Eieren lager en invitasjonskode under Profil og velger rollen den gir. Koden virker én gang. En ny kode gjør den gamle ugyldig.
+- Den som blir med, logger inn, velger «Har en kode» og skriver inn koden og navnet sitt.
+- Opptil fem medlemmer per klubb. Eieren kan endre roller, gi bort eierskapet og fjerne medlemmer. Andre kan forlate klubben selv.
+- Alle medlemmer ser alt i klubben. Serveren sjekker rollen før hver endring.
+- Profil viser når hvert medlem sist var inne.
+- Treningsligaen i nettleseren har bare én manager.

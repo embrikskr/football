@@ -97,7 +97,10 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
 
 export const api = {
   me: () => call<WorldAnswer | { needsClub: true }>("me"),
-  create: (c: { name: string; short: string; color: string; mode: "normal" | "test" }) => call<WorldAnswer>("create", c),
+  create: (c: { name: string; short: string; color: string; mode: "normal" | "test"; managerName: string }) => call<WorldAnswer>("create", c),
+  join: (code: string, managerName: string) => call<WorldAnswer>("join", { code, managerName }),
+  invite: (role: "coach" | "director") => call<WorldAnswer & { ok: boolean; message: string }>("invite", { role }),
+  member: (op: "role" | "remove", target: string, role?: string) => call<(WorldAnswer & { ok: boolean; message: string }) | { left: true }>("member", { op, target, role }),
   act: (payload: Action) => call<WorldAnswer & { ok: boolean; message: string }>("act", { payload }),
   live: () => call<LiveAnswer>("live"),
   order: (command: LiveMine["pending"][number]["command"]) => call<LiveAnswer>("order", { command }),

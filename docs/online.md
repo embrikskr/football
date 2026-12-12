@@ -22,6 +22,13 @@ Supabase project `femmer` (ref `fiwhkuzxtlgygslolshn`, EU North).
 | `act` | member | `saveTactics`, `setRole`, `listPlayer`, `bid` (checked by `applyAction`) |
 | `live` / `order` | member | my match this round, events up to now; orders apply from the next 15 s |
 | `replay` | member | a finished match in my league |
+| `invite` | owner | new one-time invite code for a role (coach or director) |
+| `join` | signed in, no club | join a club with an invite code |
+| `member` | owner, or self | change a member's role, remove a member, or leave |
+
+Roles (`src/game/members.ts`): owner may do everything; coach saves tactics, picks the squad,
+sets training and gives live orders; director bids, sells and builds. `act` and `order` check the
+role before anything runs.
 
 ## Deploy
 

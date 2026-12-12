@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleNote } from "./Members";
 import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { club } from "@/ui/mock/club";
@@ -110,6 +111,7 @@ export function StallScreen() {
 
   return (
     <main className="page stall">
+      <RoleNote action="setRole" what="trener og eier" />
       <Panel eyebrow={`${me.name} · ${players.length} av 10 spillere`} title="Stall" className="stall__list rise">
         <div className="stall__summary">
           <div className="stat">

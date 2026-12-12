@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleNote } from "./Members";
 import { useState } from "react";
 import {
   BUILD_ROUNDS,
@@ -141,6 +142,7 @@ export function OkonomiScreen() {
 
   return (
     <main className="page okonomi">
+      <RoleNote action="build" what="sportssjef og eier" />
       <div className="page__head">
         <div>
           <span className="eyebrow">
