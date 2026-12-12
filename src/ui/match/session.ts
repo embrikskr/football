@@ -11,7 +11,7 @@ import type { Controller } from "@/engine/simulate";
 import { CHUNK_MS, HALF_LENGTH_MS, MATCH_LENGTH_MS, type Command, type MatchInput, type MatchResult, type Side } from "@/engine/types";
 import { Timeline, type PersonInfo } from "./replay";
 
-export type MatchKind = "liga" | "trening";
+export type MatchKind = "liga" | "trening" | "cup";
 
 export interface OtherMatch {
   input: MatchInput;

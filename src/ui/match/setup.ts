@@ -1,4 +1,5 @@
 import { teamColor } from "@/ui/kit/look";
+import { cupDue, cupMatch, cupTieFor } from "@/game/cup";
 import { smartController, teamStrength } from "@/engine/ai";
 import { simulateMatch } from "@/engine/simulate";
 import type { MatchInput, Side, Tactics } from "@/engine/types";
@@ -64,6 +65,37 @@ export function leagueSession(w: World, speed: number): SessionArgs | null {
     round: w.round,
     input,
     mySide: fx.side,
+    controllers,
+    others,
+    people: people(w.clubs),
+    colors: colours(teamColor(H), teamColor(A)),
+    names: { home: H.name, away: A.name },
+    shorts: { home: H.short, away: A.short },
+    speed,
+  };
+}
+
+/** The manager's cup tie, with the round's other ties played at kickoff. */
+export function cupSession(w: World, speed: number): SessionArgs | null {
+  const i = cupDue(w);
+  if (i < 0) return null;
+  const t = cupTieFor(w, i, w.myId);
+  if (!t) return null;
+  const { input, controllers } = cupMatch(w, i, t);
+  const others: OtherMatch[] = [];
+  for (const o of w.cup!.rounds[i]!.ties) {
+    if (o.id === t.id) continue;
+    const m = cupMatch(w, i, o);
+    others.push({ input: m.input, result: simulateMatch(m.input, m.controllers) });
+  }
+  const H = club(w, t.home);
+  const A = club(w, t.away);
+  return {
+    key: `cup-${w.season}-${i}`,
+    kind: "cup",
+    round: i,
+    input,
+    mySide: t.home === w.myId ? "home" : "away",
     controllers,
     others,
     people: people(w.clubs),

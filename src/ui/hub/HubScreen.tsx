@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { countdown, dayLabel, nextKickoff } from "./time";
-import { cup, liveNow } from "@/ui/mock/club";
+import { liveNow } from "@/ui/mock/club";
+import { CUP_AFTER, cupDue, cupTieFor, inCup, nextCupRound } from "@/game/cupDraw";
+import { cupWhen } from "@/ui/screens/Cup";
 import { passFor, tierOf } from "@/game/pass";
 import { nf, useNow } from "@/ui/kit/ui";
 import { club as clubOf, computeTable, myClub, myFixture } from "@/game/league";
@@ -11,6 +13,33 @@ import { roundDate } from "@/game/schedule";
 import { ROUNDS, type World } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
 import "./hub.css";
+
+function NextCup({ now, world, i, kickAt }: { now: Date | null; world: World; i: number; kickAt?: number }) {
+  const t = cupTieFor(world, i, world.myId)!;
+  const me = myClub(world);
+  const left = now && kickAt ? kickAt - now.getTime() : 0;
+  return (
+    <Link href="/kamp?modus=cup" className="hcard hcard--next">
+      <div className="hcard__top">
+        <span>
+          {world.cup!.name} · {world.cup!.rounds[i]!.name.toLowerCase()}
+        </span>
+        <span suppressHydrationWarning>{cupWhen(world, i, !!kickAt)}</span>
+      </div>
+      <div className="next__teams">
+        <span>{clubOf(world, t.home).name}</span>
+        <span className="next__vs">mot</span>
+        <span>{clubOf(world, t.away).name}</span>
+      </div>
+      <div className="next__clock" suppressHydrationWarning>
+        {kickAt ? (left > 0 ? countdown(left) : "Direkte nå") : "Klar"}
+      </div>
+      <div className="hcard__foot">
+        <span className="ok-dot" /> {tacticSummary(me.tactics)} · {kickAt ? "starter av seg selv på avspark" : "trykk for å spille nå"}
+      </div>
+    </Link>
+  );
+}
 
 function NextMatch({ now, world, kickAt }: { now: Date | null; world: World; kickAt?: number }) {
   const fx = myFixture(world);
@@ -110,21 +139,34 @@ function TableSpot({ world }: { world: World }) {
   );
 }
 
-function Cup({ now }: { now: Date | null }) {
-  const at = now ? nextKickoff(now, cup.kickoff, [cup.weekday]) : null;
+function Cup({ world, online }: { world: World; online: boolean }) {
+  const cup = world.cup?.season === world.season ? world.cup : null;
+  if (!cup) {
+    return (
+      <Link href="/liga" className="hcard">
+        <div className="hcard__top">
+          <span>Lørdagscup</span>
+        </div>
+        <div className="hcard__title">Fjordcupen</div>
+        <div className="hcard__foot">Starter neste sesong</div>
+      </Link>
+    );
+  }
+  const i = nextCupRound(world);
+  const alive = inCup(world, world.myId);
+  const done = cup.rounds.filter((r) => r.done).length;
+  const status = cup.winner ? (cup.winner === world.myId ? "Cupmestere!" : `Vinner: ${clubOf(world, cup.winner).name}`) : alive ? `Med videre · ${cup.rounds[i]!.name.toLowerCase()} ${cupWhen(world, i, online)}` : "Ute av cupen";
   return (
     <Link href="/liga" className="hcard">
       <div className="hcard__top">
-        <span>{cup.kind}</span>
-        <span suppressHydrationWarning>{now && at ? dayLabel(now, at) : ""}</span>
+        <span>Lørdagscup</span>
+        <span>{i >= 0 ? cup.rounds[i]!.name : "Ferdig"}</span>
       </div>
       <div className="hcard__title">{cup.name}</div>
       <div className="meter" aria-hidden>
-        <span style={{ width: `${(cup.signedUp / cup.teams) * 100}%` }} />
+        <span style={{ width: `${(done / cup.rounds.length) * 100}%` }} />
       </div>
-      <div className="hcard__foot">
-        {cup.signedUp} av {cup.teams} lag påmeldt
-      </div>
+      <div className="hcard__foot">{status}</div>
     </Link>
   );
 }
@@ -158,6 +200,11 @@ export function HubScreen() {
   const me = myClub(world);
   const kickAt = online?.league.kickoffs[world.round];
   const serverNow = now && online ? new Date(now.getTime() + online.offset) : now;
+  // The cup tie comes first when it is the manager's next match.
+  const ci = nextCupRound(world);
+  const myTie = ci >= 0 && cupTieFor(world, ci, world.myId);
+  const cupKick = online && ci >= 0 ? world.cup!.rounds[ci]!.kickoff : undefined;
+  const cupNext = !myTie ? -1 : online ? (cupKick && world.round > CUP_AFTER[ci]! && (!kickAt || cupKick < kickAt) ? ci : -1) : cupDue(world);
   return (
     <main className="hub">
       <header className="hub__intro">
@@ -178,10 +225,10 @@ export function HubScreen() {
       </div>
 
       <section className="hub__cards">
-        <NextMatch now={serverNow} world={world} kickAt={kickAt} />
+        {cupNext >= 0 ? <NextCup now={serverNow} world={world} i={cupNext} kickAt={cupKick} /> : <NextMatch now={serverNow} world={world} kickAt={kickAt} />}
         <LastMatch world={world} />
         <TableSpot world={world} />
-        <Cup now={now} />
+        <Cup world={world} online={!!online} />
         <Pass world={world} />
       </section>
     </main>

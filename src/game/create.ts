@@ -1,3 +1,4 @@
+import { newCup } from "./cupDraw";
 import { createRng, type Rng } from "@/engine/rng";
 import { generateSquad } from "@/engine/squad";
 import { FORMATIONS, PRESSES, STYLES, type Tactics } from "@/engine/types";
@@ -131,7 +132,7 @@ export function newWorld(seed: string, seasonStart: string): World {
     ],
   };
   const clubs = [me, ...makeAiClubs(seed, 5, 1)];
-  return {
+  const w: World = {
     version: 1,
     seed,
     season: 1,
@@ -150,4 +151,6 @@ export function newWorld(seed: string, seasonStart: string): World {
     ],
     history: [],
   };
+  w.cup = newCup(w);
+  return w;
 }

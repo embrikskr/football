@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { finishRound } from "@/game/league";
+import { finishLocal, nextCupRound, playCupRound } from "@/game/cup";
 import { useWorld } from "@/ui/state/world";
 import "./match.css";
 import { clock, scoreAt } from "./replay";
@@ -31,7 +32,9 @@ export function LiveRunner() {
         s.applied = true;
         const w = worldRef.current;
         if (s.kind === "liga" && w.round === s.round && !onlineRef.current) {
-          setWorld(finishRound(w, [{ input: s.input, result: result(s) }, ...s.others]));
+          setWorld(finishLocal(w, (x) => finishRound(x, [{ input: s.input, result: result(s) }, ...s.others])));
+        } else if (s.kind === "cup" && nextCupRound(w) === s.round && !onlineRef.current) {
+          setWorld(finishLocal(w, (x) => playCupRound(x, [{ input: s.input, result: result(s) }, ...s.others])));
         } else if (s.kind === "trening") {
           setWorld({ ...w, trainingPlayed: w.trainingPlayed + 1 });
         }

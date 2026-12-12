@@ -9,7 +9,8 @@ import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./crea
 import { resolveAuctions } from "./market";
 import { FOCUS_LABEL, minutesShare, recoveryFor, trainClub, type Growth } from "./training";
 import { roundRobin } from "./schedule";
-import { awardMatch, factsFor } from "./pass";
+import { awardMatch, factsFor, weekOf } from "./pass";
+import { newCup, playsCupWeek } from "./cupDraw";
 import { book, ROUNDS, SQUAD_MAX, type Club, type MatchRecord, type News, type Scorer, type SquadPlayer, type World } from "./types";
 
 export interface TableRow {
@@ -261,15 +262,12 @@ export function awardRound(w: World, matches: { input: MatchInput; result: Match
     for (const side of ["home", "away"] as const) {
       const c = w.clubs.find((x) => x.id === m.input[side].id);
       if (!c || c.ai) continue;
-      const got = awardMatch(c, factsFor(m.input, m.result, side, cup), { seed: w.seed, season: w.season, round, cupWeek: isCupWeek(round) });
+      const got = awardMatch(c, factsFor(m.input, m.result, side, cup), { seed: w.seed, season: w.season, round, cupWeek: playsCupWeek(w, c.id, weekOf(round)) });
       if (c.id === w.myId && got.length) news.push({ id: `n-pass-${w.season}-${round}-${cup ? "c" : "l"}`, kind: "klubb", title: `Sesongpass: ${got.map((r) => r.name).join(", ")}`, detail: "Ny belønning låst opp. Ta den i bruk under Sesongpass." });
     }
   }
   return news;
 }
-
-/** Weeks with a Saturday cup round. No cup yet. */
-export const isCupWeek = (round: number) => round < 0;
 
 /** Upgrades that are ready after `round` was played (or at the season's end) open. Mutates `w`, returns news for `w.myId`. */
 export function finishProjects(w: World, round: number, seasonOver = false): News[] {
@@ -324,6 +322,7 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   next.schedule = roundRobin(next.clubs.map((c) => c.id), `${next.seed}/s${next.season}`);
   next.results = [];
   next.round = 0;
+  next.cup = newCup(next);
   const start = new Date(`${next.seasonStart}T12:00:00`);
   start.setDate(start.getDate() + 28);
   next.seasonStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;

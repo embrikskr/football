@@ -73,9 +73,29 @@ describe("game edge function", () => {
   it("plays a whole test season and moves the humans to a new league", async () => {
     const db = fakeDb({ tokA: "aaaaaaaa-1111" });
     const a: Any = await handle(db, "tokA", { action: "create", name: "Fjellstad IL", short: "FIL", color: "#3366aa", mode: "test" }, T0);
-    const last = a.league.kickoffs.at(-1);
+    // First cup round: live for the clubs that play it, waiting for the rest.
+    const cup0 = a.world.cup.rounds[0].kickoff;
+    expect(cup0).toBe(a.league.kickoffs[4] + 10 * 60_000);
+    expect(a.league.kickoffs[5]).toBe(cup0 + 10 * 60_000);
+    const inRound1 = a.world.cup.rounds[0].ties.some((t: Any) => t.home === "c-aaaaaaaa" || t.away === "c-aaaaaaaa");
+    const live: Any = await handle(db, "tokA", { action: "live" }, cup0 + 20_000);
+    if (inRound1) {
+      expect(live.status).toBe("live");
+      expect(live.match.round).toBe(100);
+      expect(live.others).toHaveLength(1);
+    } else expect(live.status).toBe("waiting");
+    const leagueEnd = a.league.kickoffs.at(-1);
+    // The league is over, but the cup final on "Saturday" is still to come.
+    await handle(db, "", { action: "tick" }, leagueEnd + ROUND_MS + 1000);
+    expect(db.tables.matches).toHaveLength(98);
+    const before: Any = await handle(db, "tokA", { action: "me" }, leagueEnd + ROUND_MS + 1500);
+    expect(before.league.id).toBe(a.league.id);
+    const final = a.world.cup.rounds[3].kickoff;
+    expect(final).toBeGreaterThan(leagueEnd);
+    const last = final;
     await handle(db, "", { action: "tick" }, last + ROUND_MS + 1000);
-    expect(db.tables.matches).toHaveLength(90);
+    expect(db.tables.matches).toHaveLength(99);
+    expect(db.tables.matches.filter((m: Any) => m.round >= 100)).toHaveLength(9);
     const me: Any = await handle(db, "tokA", { action: "me" }, last + ROUND_MS + 2000);
     expect(me.league.id).not.toBe(a.league.id);
     expect(me.world.season).toBe(2);

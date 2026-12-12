@@ -8,9 +8,10 @@ import { MATCH_LENGTH_MS } from "@/engine/types";
 import { applyAction, type Action } from "@/game/actions";
 import { POS_TO_ENGINE } from "@/game/players";
 import type { Club, World } from "@/game/types";
+import { cupTieFor, nextCupRound } from "@/game/cupDraw";
 import { addMember, canDo, changeRole, cleanName, inviteCode, memberKey, membersOf, removeMember, roleOf, ROLES } from "@/game/members";
 import type { ClubRole } from "@/game/types";
-import { addHuman, advance, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
+import { addHuman, advance, nextEventAt, CUP_ROW, asClub, canJoin, cleanClubInput, cleanCommand, endSeason, liveView, newLeague, orderChunk, viewFor, type LeagueMode, type LeagueRow, type MatchRow, type OrderRow } from "./online";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
@@ -89,7 +90,7 @@ async function tickLeague(db: Db, id: string, now: number): Promise<LeagueRow & 
   for (let attempt = 0; attempt < 4; attempt++) {
     const l = await loadLeague(db, id);
     if (l.finished) return l;
-    const due = l.doc.round < l.kickoffs.length && now >= l.kickoffs[l.doc.round]!;
+    const due = now >= nextEventAt(l);
     if (!due) return l;
     const { matches, orders } = await loadOpenMatches(db, l);
     const res = advance(l, matches, orders, now);
@@ -162,6 +163,17 @@ async function changeClub(db: Db, leagueId: string, clubId: string, now: number,
     if (await saveLeague(db, l)) return l;
   }
   throw new Fail("Prøv igjen om et øyeblikk.", 409);
+}
+
+/** Of a manager's match rows, the one to show now: a live one, else the next to start, else the last played. */
+export function pickCurrent(rows: MatchRow[], now: number): MatchRow | null {
+  const live = rows.find((r) => now >= r.kickoff_at && now < r.kickoff_at + MATCH_LENGTH_MS + 5_000);
+  if (live) return live;
+  const upcoming = rows.filter((r) => r.kickoff_at > now).sort((a, b) => a.kickoff_at - b.kickoff_at)[0];
+  const past = rows.filter((r) => r.kickoff_at <= now).sort((a, b) => b.kickoff_at - a.kickoff_at)[0];
+  // Show a result for a while after full time before switching to the next match.
+  if (past && now < past.kickoff_at + MATCH_LENGTH_MS + 60_000) return past;
+  return upcoming ?? null;
 }
 
 function meta(l: LeagueRow, now: number) {
@@ -294,11 +306,18 @@ export async function handle(db: Db, token: string, body: Record<string, unknown
   if (action === "live" || action === "order") {
     const l = await tickLeague(db, m.league_id, now);
     const round = Math.min(l.doc.round, l.kickoffs.length - 1);
-    const { data: rows } = await db.from("matches").select("*").eq("league_id", l.id).eq("season", l.season).eq("round", round);
-    const matches: MatchRow[] = (rows ?? []).map(toMatch);
-    const mine = matches.find((x) => x.home === m.club_id || x.away === m.club_id);
+    const ci = nextCupRound(l.doc);
+    // The cup round that is on now, or the one just played (so its result can be shown).
+    const cupRows = [ci >= 0 ? CUP_ROW + ci : -1, ci > 0 ? CUP_ROW + ci - 1 : ci < 0 && l.doc.cup ? CUP_ROW + 3 : -1].filter((x) => x >= 0);
+    const { data: rows } = await db.from("matches").select("*").eq("league_id", l.id).eq("season", l.season).in("round", [round, ...cupRows]);
+    const all: MatchRow[] = (rows ?? []).map(toMatch);
+    const mineAll = all.filter((x) => x.home === m.club_id || x.away === m.club_id);
+    const mine = pickCurrent(mineAll, now);
+    const matches = mine ? all.filter((x) => x.round === mine.round) : [];
     if (!mine) {
-      return { status: "waiting", kickoffAt: l.kickoffs[round] ?? null, now, round };
+      const myCup = ci >= 0 && l.doc.cup!.rounds[ci]!.kickoff && cupTieFor(l.doc, ci, m.club_id) ? l.doc.cup!.rounds[ci]!.kickoff! : Infinity;
+      const at = Math.min(l.kickoffs[round] ?? Infinity, myCup);
+      return { status: "waiting", kickoffAt: Number.isFinite(at) ? at : null, now, round, cup: at === myCup };
     }
     const ids = matches.map((x) => x.id);
     let orders: OrderRow[] = (await db.from("match_orders").select("match_id, club_id, chunk, command").in("match_id", ids)).data ?? [];

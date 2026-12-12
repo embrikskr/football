@@ -12,6 +12,12 @@ Supabase project `femmer` (ref `fiwhkuzxtlgygslolshn`, EU North).
 - `supabase/functions/game/`: the deployed function. `npm run build:edge` bundles
   `src/server/handler.ts` (with `src/game` and `src/engine`) into `handler.js`.
 
+## Cup
+
+Every league has its own cup (`src/game/cup.ts`, `cupDraw.ts`). Cup kickoffs are stored in the
+league document (`doc.cup.rounds[i].kickoff`). Cup match rows use `round` 100 to 103.
+`advance` plays league and cup rounds in time order; the season ends after the final.
+
 ## Actions (POST /functions/v1/game)
 
 | action | who | what |

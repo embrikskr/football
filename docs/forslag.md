@@ -120,7 +120,6 @@ Dette er forslaget til hvordan delene henger sammen, og det som nå er bygget i 
 
 - Overføre treningsligaen fra nettleseren til en online klubb.
 - Varsler (e-post eller push) før avspark.
-- Cup og turneringer på lørdager.
 - Klubb med flere medlemmer og roller.
 - Pause av klubb.
 - Battle pass, kjøp og skins.
@@ -201,3 +200,15 @@ Dette var spørsmålene. Vi har valgt slik for nå, og alt kan endres senere.
 - Klubben kan ta i bruk en drakt og et merke. Drakten vises på klubbsiden og i kampene, i 2D og 3D. Alle medlemmer kan bytte.
 - Premium-sporet vises, men kan ikke kjøpes. Det slås på når du har bestemt betaling (Stripe).
 - Ingenting i passet påvirker kampene. Det er sjekket i testene.
+
+## Fjordcupen (valgte standarder)
+
+- Hver liga har sin egen cup med alle ti klubbene, også KI-klubbene. Den spilles på lørdager: etter runde 5, 10 og 15, og finalen etter siste ligarunde.
+- Klubbene seedes etter styrken på startfemmeren før sesongen. De seks sterkeste står over første runde. De fire svakeste møtes, og vinnerne går til kvartfinalen mot seed 1 og 2. Den svakeste klubben har hjemmebane.
+- Uavgjort går rett til straffer: fem hver, deretter én og én. Sjansen per straffe kommer fra skytterens avslutning mot keeperens ferdighet, og resultatet er alltid det samme for samme kamp.
+- Cupkampen bruker form som en vanlig kamp. Etterpå er det helg: de som spilte henter 12 %, de andre 35 %.
+- Vinneren får pokalen i troféskapet og 8 % av divisjonens sesonginntekt i spillpenger. Finalisten får 4 %. KI-klubber får aldri premier.
+- Cupkamper gir XP i sesongpasset, og noen uker er det et ukeoppdrag for å spille en cupkamp.
+- **Treningsligaen:** cupkampen din kommer før neste ligarunde. Cuprunder du ikke er med i, spilles av seg selv.
+- **Online:** testligaen holder av et ekstra tidsrom på 10 minutter etter runde 5, 10, 15 og 18. Vanlig liga spiller cupen lørdag kl. 13:00. Sesongen er ferdig først når finalen er spilt.
+- Turneringer med pengepremier (ekte penger) venter. De krever regler for premier, aldersgrense og identitetssjekk.

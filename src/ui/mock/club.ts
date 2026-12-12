@@ -108,16 +108,6 @@ export const nextLeague = {
   tacticSummary: "2-1-1 · høyt press · kort spill",
 };
 
-export const cup = {
-  name: "Fjordcupen",
-  kind: "Lørdagscup",
-  weekday: 6,
-  kickoff: { hour: 13, minute: 0 },
-  teams: 32,
-  signedUp: 21,
-  prize: "Eksklusiv keeperdrakt",
-};
-
 export const liveNow = { matches: 48, watching: 1_312 };
 
 export interface TableRow {

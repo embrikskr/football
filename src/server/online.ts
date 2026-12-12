@@ -15,6 +15,8 @@ import { CHUNK_MS, FORMATIONS, MATCH_LENGTH_MS, PRESSES, STYLES, TEMPOS, type Co
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game/create";
 import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPrizes } from "@/game/league";
 import { roundRobin } from "@/game/schedule";
+import { CUP_AFTER, cupMatch, newCup, nextCupRound, playCupRound } from "@/game/cup";
+import { draw } from "@/game/cupDraw";
 import { normaliseRoles } from "@/game/players";
 import { cleanOrders } from "@/game/orders";
 import { membersOf, publicMembers, roleOf } from "@/game/members";
@@ -78,7 +80,11 @@ export function kickoffTimes(mode: LeagueMode, from: number, rounds = ROUNDS): n
   if (mode === "test") {
     const gap = TEST_GAP_MIN * 60_000;
     let t = Math.ceil((from + 3 * 60_000) / gap) * gap;
-    for (let i = 0; i < rounds; i++, t += gap) out.push(t);
+    for (let i = 0; i < rounds; i++, t += gap) {
+      out.push(t);
+      // Leave one slot free for the "Saturday" cup round.
+      if ((CUP_AFTER as readonly number[]).includes(i)) t += gap;
+    }
     return out;
   }
   // Weekdays at 19:00 Oslo time, starting with the first one at least an hour away.
@@ -94,6 +100,21 @@ export function kickoffTimes(mode: LeagueMode, from: number, rounds = ROUNDS): n
     day.setUTCDate(day.getUTCDate() + 1);
   }
   return out;
+}
+
+/** Cup kickoffs: test leagues use the free slot after the league round, normal leagues Saturday 13:00. */
+export const CUP_HOUR = 13;
+export function cupKickoffs(mode: LeagueMode, league: number[]): number[] {
+  return CUP_AFTER.map((r) => {
+    const after = league[r]!;
+    if (mode === "test") return after + TEST_GAP_MIN * 60_000;
+    const day = new Date(after);
+    day.setUTCHours(12, 0, 0, 0);
+    do day.setUTCDate(day.getUTCDate() + 1);
+    while (day.getUTCDay() !== 6);
+    const local = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), CUP_HOUR, 0);
+    return local - osloOffset(local) * 60_000;
+  });
 }
 
 const isoDay = (t: number) => {
@@ -126,6 +147,7 @@ export function newLeague(args: { id: string; mode: LeagueMode; division: number
     news: [],
     history: [],
   };
+  doc.cup = newCup(doc, cupKickoffs(args.mode, kickoffs));
   return { id: args.id, mode: args.mode, division: args.division, season: args.season, doc, kickoffs };
 }
 
@@ -170,6 +192,8 @@ export function addHuman(doc: World, club: { id: string; name: string; short: st
   };
   doc.clubs = doc.clubs.map((c) => (c.id === slot.id ? human : c));
   doc.schedule = doc.schedule.map((r) => r.map(([h, a]) => [h === slot.id ? human.id : h, a === slot.id ? human.id : a] as [string, string]));
+  // Draw the cup again with the new club in it, keeping the kickoffs.
+  if (doc.cup) doc.cup = newCup(doc, doc.cup.rounds.map((r) => r.kickoff!));
   return human;
 }
 
@@ -234,6 +258,26 @@ export function freezeRound(l: LeagueRow, round: number): MatchRow[] {
       if (c.manager === "smart") ai[side] = teamStrength(input[side].players, input[side].lineup) - teamStrength(input[opp].players, input[opp].lineup);
     }
     return { id: `${l.id}-s${l.season}-r${round}-${h}-${a}`, league_id: l.id, round, home: h, away: a, kickoff_at: at, input, ai, done: false };
+  });
+}
+
+/** Cup match rows use round numbers from 100 up, so they never mix with league rounds. */
+export const CUP_ROW = 100;
+
+/** Freezes a cup round at kickoff, like a league round. */
+export function freezeCupRound(l: LeagueRow, i: number): MatchRow[] {
+  const cup = l.doc.cup!;
+  const r = cup.rounds[i]!;
+  if (i > 0) draw(cup, i);
+  return r.ties.map((t) => {
+    const { input } = cupMatch(l.doc, i, t);
+    const ai: Partial<Record<Side, number>> = {};
+    for (const side of ["home", "away"] as const) {
+      const c = l.doc.clubs.find((x) => x.id === input[side].id)!;
+      const opp = side === "home" ? "away" : "home";
+      if (c.manager === "smart") ai[side] = teamStrength(input[side].players, input[side].lineup) - teamStrength(input[opp].players, input[opp].lineup);
+    }
+    return { id: `${l.id}-s${l.season}-c${i}-${t.home}-${t.away}`, league_id: l.id, round: CUP_ROW + i, home: t.home, away: t.away, kickoff_at: r.kickoff!, input, ai, done: false };
   });
 }
 
@@ -350,21 +394,57 @@ export interface AdvanceResult {
  * finishes rounds whose matches are over. `matches` holds this league's
  * existing match rows, `orders` their orders. Mutates `l`.
  */
+/** When something next happens in the league (a league or cup kickoff), or Infinity. */
+export function nextEventAt(l: LeagueRow): number {
+  const r = l.doc.round;
+  const ci = nextCupRound(l.doc);
+  const leagueAt = r < ROUNDS ? l.kickoffs[r]! : Infinity;
+  const cupAt = ci >= 0 && r > CUP_AFTER[ci]! ? l.doc.cup!.rounds[ci]!.kickoff ?? Infinity : Infinity;
+  return Math.min(leagueAt, cupAt);
+}
+
 export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], now: number): AdvanceResult {
   const out: AdvanceResult = { started: [], finished: [], seasonEnded: false };
   const rows = [...matches];
-  for (let guard = 0; guard < ROUNDS + 1; guard++) {
+  const ofSeason = (m: MatchRow) => m.league_id === l.id && m.id.includes(`-s${l.season}-`);
+  for (let guard = 0; guard < ROUNDS + 8; guard++) {
     const r = l.doc.round;
+    const ci = nextCupRound(l.doc);
+    const leagueAt = r < ROUNDS ? l.kickoffs[r]! : Infinity;
+    const cupAt = ci >= 0 ? l.doc.cup!.rounds[ci]!.kickoff ?? Infinity : Infinity;
+    // The cup round can only start once the league round before it is over.
+    const cupReady = ci >= 0 && r > CUP_AFTER[ci]!;
+    if (cupReady && cupAt <= leagueAt) {
+      if (now < cupAt) break;
+      let round = rows.filter((m) => m.round === CUP_ROW + ci && ofSeason(m));
+      if (round.length === 0) {
+        round = freezeCupRound(l, ci);
+        rows.push(...round);
+        out.started.push(...round);
+      }
+      if (now < cupAt + ROUND_MS) break;
+      const played = round.map((m) => {
+        const result = fullResult(m, orders.filter((o) => o.match_id === m.id));
+        out.finished.push({ id: m.id, result });
+        return { input: m.input, result };
+      });
+      const next = playCupRound(l.doc, played, false);
+      for (const t of next.cup!.rounds[ci]!.ties) {
+        t.stored = true;
+        t.id = `${l.id}-s${l.season}-c${ci}-${t.home}-${t.away}`;
+      }
+      l.doc = next;
+      continue;
+    }
     if (r >= ROUNDS) break;
-    const kick = l.kickoffs[r]!;
-    if (now < kick) break;
-    let round = rows.filter((m) => m.round === r && m.league_id === l.id && m.id.includes(`-s${l.season}-`));
+    if (now < leagueAt) break;
+    let round = rows.filter((m) => m.round === r && ofSeason(m));
     if (round.length === 0) {
       round = freezeRound(l, r);
       rows.push(...round);
       out.started.push(...round);
     }
-    if (now < kick + ROUND_MS) break;
+    if (now < leagueAt + ROUND_MS) break;
     const played = round.map((m) => {
       const result = fullResult(m, orders.filter((o) => o.match_id === m.id));
       out.finished.push({ id: m.id, result });
@@ -380,7 +460,7 @@ export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], n
     });
     l.doc = next;
   }
-  if (l.doc.round >= ROUNDS) out.seasonEnded = true;
+  if (l.doc.round >= ROUNDS && nextCupRound(l.doc) < 0) out.seasonEnded = true;
   return out;
 }
 

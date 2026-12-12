@@ -151,6 +151,45 @@ export interface ClubPass {
   quests: Quest[];
 }
 
+export interface Honour {
+  season: number;
+  kind: "league" | "cup" | "promotion";
+  name: string;
+  detail?: string;
+}
+
+export interface CupTie {
+  id: string;
+  home: string;
+  away: string;
+  score?: [number, number];
+  /** Penalty shootout after a draw. */
+  pens?: [number, number];
+  winner?: string;
+  scorers?: Scorer[];
+  motm?: { id: string; name: string; club: string };
+  replay?: StoredReplay;
+  /** Online: the replay is kept on the server. */
+  stored?: boolean;
+}
+
+export interface CupRound {
+  name: string;
+  ties: CupTie[];
+  done: boolean;
+  /** Online: kickoff, ms since epoch. */
+  kickoff?: number;
+}
+
+export interface CupState {
+  name: string;
+  season: number;
+  /** Club ids, strongest first. Seeds 1-6 skip the first round. */
+  seeded: string[];
+  rounds: CupRound[];
+  winner?: string;
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -170,6 +209,8 @@ export interface Club {
   owner?: string;
   /** Everyone who runs the club, with roles (server only; see World.me). */
   members?: Member[];
+  /** Titles won: league, cup, promotion. */
+  honours?: Honour[];
   /** Season pass progress. Human clubs only. */
   pass?: ClubPass;
   /** Rewards the club owns (kept across seasons) and what it wears. Looks only. */
@@ -256,6 +297,8 @@ export interface World {
   news: News[];
   /** Ids of matches the manager has watched, so the hub can show "new result". */
   history: { season: number; division: number; position: number }[];
+  /** This season's cup. Missing in saves from before the cup existed. */
+  cup?: CupState;
   /** Online: who is looking, their role and the club's members. Missing in the local game. */
   me?: { role: ClubRole; name: string; members: PublicMember[]; invite?: { code: string; role: ClubRole } };
 }

@@ -16,7 +16,8 @@ import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
 import { OrdersEditor, type OrderPerson } from "./Orders";
 import { displayTime, finishNow, getSession, isOver, onSessionChange, order, setPaused, setSpeed, startSession, sync, type LiveSession } from "./session";
-import { leagueSession, TRAINING, trainingSession } from "./setup";
+import { cupSession, leagueSession, TRAINING, trainingSession } from "./setup";
+import { cupDue, findRecord } from "@/game/cup";
 import "./match.css";
 
 const SPEEDS = [1, 2, 4, 8] as const;
@@ -405,7 +406,7 @@ export interface ResultProps {
   names: Record<Side, string>;
   colors: Record<Side, string>;
   people: Record<string, PersonInfo>;
-  kind: "liga" | "trening" | "reprise";
+  kind: "liga" | "trening" | "cup" | "reprise";
   onAgain?: () => void;
 }
 
@@ -612,7 +613,7 @@ function energyOf(s: LiveSession): Record<string, number> {
 // Stored match (from the league page)
 
 function StoredView({ world, id }: { world: World; id: string }) {
-  const rec = world.results.find((r) => r.id === id);
+  const rec = findRecord(world, id);
   if (!rec?.replay) {
     return (
       <div className="panel empty">
@@ -646,7 +647,9 @@ export function MatchScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const { world } = useWorld();
-  const modus = params.get("modus") === "trening" ? "trening" : params.get("modus") === "liga" ? "liga" : null;
+  const asked = params.get("modus");
+  // A cup tie that is due comes before the next league round.
+  const modus = asked === "trening" ? "trening" : asked === "cup" || (asked === "liga" && cupDue(world) >= 0) ? "cup" : asked === "liga" ? "liga" : null;
   const opp = Number(params.get("mot") ?? 1);
   const vis = params.get("vis");
   const [s, setS] = useState<LiveSession | null>(() => getSession());
@@ -654,8 +657,8 @@ export function MatchScreen() {
 
   useEffect(() => onSessionChange(() => setS(getSession())), []);
 
-  const start = (kind: "liga" | "trening") => {
-    const args = kind === "liga" ? leagueSession(world, speed) : trainingSession(world, opp, speed);
+  const start = (kind: "liga" | "trening" | "cup") => {
+    const args = kind === "liga" ? leagueSession(world, speed) : kind === "cup" ? cupSession(world, speed) : trainingSession(world, opp, speed);
     if (args) setS(startSession(args));
   };
 
@@ -664,10 +667,11 @@ export function MatchScreen() {
     const cur = getSession();
     if (cur && !cur.applied && !cur.state.finished) return; // a match is already running: show it
     if (!modus) return;
-    const wantKey = modus === "liga" ? `liga-${world.season}-${world.round}` : `trening-${world.trainingPlayed}-${opp}`;
+    const wantKey = modus === "liga" ? `liga-${world.season}-${world.round}` : modus === "cup" ? `cup-${world.season}-${cupDue(world)}` : `trening-${world.trainingPlayed}-${opp}`;
     if (cur && cur.key === wantKey) return;
     if (cur && cur.applied && cur.kind === modus && modus === "trening") return; // showing a finished friendly
     if (modus === "liga" && (world.round >= ROUNDS || !myFixture(world))) return;
+    if (modus === "cup" && cupDue(world) < 0) return;
     start(modus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vis, modus]);

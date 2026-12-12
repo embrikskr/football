@@ -63,7 +63,7 @@ export interface LiveMatch {
 }
 
 export type LiveAnswer =
-  | { status: "waiting"; kickoffAt: number | null; now: number; round: number; match?: LiveMatch; others?: OtherScore[]; world?: World; league?: LeagueMeta }
+  | { status: "waiting"; kickoffAt: number | null; now: number; round: number; cup?: boolean; match?: LiveMatch; others?: OtherScore[]; world?: World; league?: LeagueMeta }
   | { status: "live" | "finished"; match: LiveMatch; others: OtherScore[]; world: World; league: LeagueMeta };
 
 export interface OtherScore {
