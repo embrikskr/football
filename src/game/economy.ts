@@ -11,7 +11,7 @@
  * The rule "wages can never pass income" uses the budget: the season's
  * expected income with a normal crowd, minus upkeep.
  */
-import { ROUNDS, type Club, type Facilities, type Facility, type MatchRecord, type World } from "./types";
+import { ROUNDS, type Club, type Facilities, type Facility, type MatchRecord, type SquadPlayer, type World } from "./types";
 
 /** Budgeted income per season by division (5 is the entry division, 1 the top), at stadium level 1. */
 export const INCOME: Record<number, number> = { 5: 170_000, 4: 280_000, 3: 450_000, 2: 680_000, 1: 1_000_000 };
@@ -79,6 +79,68 @@ export function incomeFor(division: number): number {
 
 export function wageBill(skills: number[]): number {
   return skills.reduce((s, x) => s + wageFor(x), 0);
+}
+
+/** What a player at the club costs per season: the normal wage for his skill plus any wage demand he has won. */
+export function wageOf(p: Pick<SquadPlayer, "skill" | "raise">): number {
+  const base = wageFor(p.skill);
+  if (!p.raise) return base;
+  return Math.round((base * (1 + p.raise)) / 500) * 500;
+}
+
+/** The club's wages per season, with wage demands. */
+export function clubWages(players: readonly Pick<SquadPlayer, "skill" | "raise">[]): number {
+  return players.reduce((s, p) => s + wageOf(p), 0);
+}
+
+/**
+ * Wage demands at the end of a season. Success costs money: the design's
+ * "winning sides get dearer and must sell".
+ * - Promotion: every player wants more.
+ * - League title: a little more on top.
+ * - A strong season (good grades over enough games, or many goals): that player wants more.
+ * Demands add up to at most RAISE.max. They stay while the player is at the club.
+ */
+export const RAISE = { promotion: 0.15, title: 0.05, strong: 0.1, max: 0.6, strongGrade: 7.5, strongGames: 9, strongGoals: 10 };
+
+export interface WageDemand {
+  id: string;
+  name: string;
+  /** Share added this season. */
+  add: number;
+  /** Extra wage per season from this demand. */
+  extra: number;
+  why: string;
+}
+
+/** Applies the season's wage demands to a human club, before ageing resets the season stats. Mutates the club. */
+export function wageDemands(c: Club, ctx: { promoted: boolean; champion: boolean }): WageDemand[] {
+  if (c.ai) return [];
+  const out: WageDemand[] = [];
+  c.players = c.players.map((p) => {
+    let add = 0;
+    const why: string[] = [];
+    if (ctx.promoted) {
+      add += RAISE.promotion;
+      why.push("opprykk");
+    }
+    if (ctx.champion) {
+      add += RAISE.title;
+      why.push("seriemester");
+    }
+    const avg = p.grades.length ? p.grades.reduce((s, g) => s + g, 0) / p.grades.length : 0;
+    if (((p.games ?? 0) >= RAISE.strongGames && avg >= RAISE.strongGrade) || p.goals >= RAISE.strongGoals) {
+      add += RAISE.strong;
+      why.push(p.goals >= RAISE.strongGoals ? `${p.goals} mål` : `snittkarakter ${avg.toFixed(1).replace(".", ",")}`);
+    }
+    const before = p.raise ?? 0;
+    const raise = Math.min(RAISE.max, Math.round((before + add) * 100) / 100);
+    if (raise <= before) return p;
+    const next = { ...p, raise };
+    out.push({ id: p.id, name: p.name, add: raise - before, extra: wageOf(next) - wageOf(p), why: why.join(", ") });
+    return next;
+  });
+  return out;
 }
 
 export function facilitiesOf(c: Pick<Club, "facilities">): Facilities {
@@ -174,7 +236,7 @@ export function canBuild(w: World, clubId: string, kind: Facility): { ok: boolea
   if (cash < next.cost) return { ok: false, reason: `Det koster ${next.cost.toLocaleString("nb-NO")}. Kassa har ${cash.toLocaleString("nb-NO")}.` };
   // Upkeep is part of what wages are checked against, so the new level must still leave room for today's wages.
   const after = { facilities: { ...f, [kind]: next.level } };
-  const wages = wageBill(c.players.map((p) => p.skill));
+  const wages = clubWages(c.players);
   if (wages > wageLimit(after, w.division)) return { ok: false, reason: "Vedlikeholdet ville gjort at lønn passerer inntekt." };
   return { ok: true };
 }

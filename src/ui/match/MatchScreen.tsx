@@ -12,6 +12,7 @@ import { ROUNDS, type World } from "@/game/types";
 import { matchGrades, manOfTheMatch } from "@/game/grades";
 import { useWorld } from "@/ui/state/world";
 import { type PitchSource } from "./Pitch";
+import { sceneFor, type MatchScene } from "./place";
 import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
 import { OrdersEditor, type OrderPerson } from "./Orders";
@@ -276,7 +277,7 @@ function RoundBoard({ s, world, t }: { s: LiveSession; world: World; t: number }
 // ---------------------------------------------------------------------------
 // Replay player (summary or the whole match)
 
-function useReplaySource(timeline: Timeline, colors: Record<Side, string>, people: Record<string, PersonInfo>, clips: Clip[] | null, speed: number, playing: boolean) {
+function useReplaySource(timeline: Timeline, colors: Record<Side, string>, people: Record<string, PersonInfo>, clips: Clip[] | null, speed: number, playing: boolean, scene?: MatchScene) {
   const src = useRef<PitchSource | null>(null);
   const clockRef = useRef({ start: performance.now(), base: 0 });
   const [, force] = useState(0);
@@ -306,15 +307,15 @@ function useReplaySource(timeline: Timeline, colors: Record<Side, string>, peopl
     const last = clips[clips.length - 1];
     return last ? last.to : 0;
   };
-  src.current = { timeline, time, colors, people };
+  src.current = { timeline, time, colors, people, scene };
   return { src, time, elapsed, restart: () => (clockRef.current = { start: performance.now(), base: 0 }) };
 }
 
-function ReplayPlayer({ events, lineups, people, colors, names, clips, onClose }: { events: MatchEvent[]; lineups: Record<Side, string[]>; people: Record<string, PersonInfo>; colors: Record<Side, string>; names: Record<Side, string>; clips: Clip[] | null; onClose: () => void }) {
+function ReplayPlayer({ events, lineups, people, colors, names, clips, scene, onClose }: { events: MatchEvent[]; lineups: Record<Side, string[]>; people: Record<string, PersonInfo>; colors: Record<Side, string>; names: Record<Side, string>; clips: Clip[] | null; scene?: MatchScene; onClose: () => void }) {
   const timeline = useMemo(() => new Timeline(events, lineups, people), [events, lineups, people]);
   const [speed, setSpeedState] = useState(clips ? 1 : 4);
   const [playing, setPlaying] = useState(true);
-  const { src, time } = useReplaySource(timeline, colors, people, clips, speed, playing);
+  const { src, time } = useReplaySource(timeline, colors, people, clips, speed, playing, scene);
   const [t, setT] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setT(time()), 150);
@@ -411,6 +412,8 @@ export interface ResultProps {
 }
 
 export function ResultView({ input, result, mySide, names, colors, people, kind, onAgain }: ResultProps) {
+  const { world } = useWorld();
+  const scene = useMemo(() => sceneFor(world, input.home.id, input.away.id), [world, input.home.id, input.away.id]);
   const [mode, setMode] = useState<"none" | "summary" | "full">("none");
   const lineups = useMemo(() => ({ home: input.home.lineup, away: input.away.lineup }), [input]);
   const grades = useMemo(() => matchGrades(result.events, lineups), [result, lineups]);
@@ -425,7 +428,7 @@ export function ResultView({ input, result, mySide, names, colors, people, kind,
   const goals = result.events.filter((e) => e.type === "goal") as Extract<MatchEvent, { type: "goal" }>[];
 
   if (mode !== "none") {
-    return <ReplayPlayer events={result.events} lineups={lineups} people={people} colors={colors} names={names} clips={mode === "summary" ? clips : null} onClose={() => setMode("none")} />;
+    return <ReplayPlayer events={result.events} lineups={lineups} people={people} colors={colors} names={names} clips={mode === "summary" ? clips : null} scene={scene} onClose={() => setMode("none")} />;
   }
 
   return (
@@ -543,6 +546,7 @@ function LiveView({ s, world, onAgain }: { s: LiveSession; world: World; onAgain
     time: () => sync(s),
     colors: s.colors,
     people: s.people,
+    scene: sceneFor(world, s.input.home.id, s.input.away.id),
   } as PitchSource;
 
   const t = sync(s);

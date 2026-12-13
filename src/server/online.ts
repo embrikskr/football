@@ -16,7 +16,7 @@ import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "@/game
 import { ageClub, computeTable, finishProjects, finishRound, leagueMatch, payPrizes } from "@/game/league";
 import { roundRobin } from "@/game/schedule";
 import { closeSeason } from "@/game/career";
-import { relegationSupport } from "@/game/economy";
+import { relegationSupport, wageDemands, type WageDemand } from "@/game/economy";
 import { CUP_AFTER, cupMatch, newCup, nextCupRound, playCupRound } from "@/game/cup";
 import { draw } from "@/game/cupDraw";
 import { normaliseRoles } from "@/game/players";
@@ -492,7 +492,7 @@ export function advance(l: LeagueRow, matches: MatchRow[], orders: OrderRow[], n
  * Returns the clubs grouped by their next division, ready to be placed in
  * new leagues.
  */
-export function endSeason(l: LeagueRow): { division: number; club: Club; position: number }[] {
+export function endSeason(l: LeagueRow): { division: number; club: Club; position: number; demands: WageDemand[] }[] {
   const table = computeTable(l.doc);
   const doc = structuredClone(l.doc);
   payPrizes(doc);
@@ -504,8 +504,9 @@ export function endSeason(l: LeagueRow): { division: number; club: Club; positio
       const division = position <= 2 && l.division > 1 ? l.division - 1 : position >= 9 && l.division < 5 ? l.division + 1 : l.division;
       const club = structuredClone(c);
       closeSeason(club, table[position - 1], position, l.division, l.season);
+      const demands = wageDemands(club, { promoted: division < l.division, champion: position === 1 });
       ageClub(club, l.doc.seed, l.season + 1, division);
       if (division > l.division) club.support = { season: l.season + 1, perRound: relegationSupport(l.division, division) };
-      return { division, club, position };
+      return { division, club, position, demands };
     });
 }

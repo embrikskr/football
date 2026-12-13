@@ -1,0 +1,14 @@
+{
+  "id": "lysholmen",
+  "name": "Lysholmen",
+  "where": "Midt i byen, varme lys",
+  "time": "kveld",
+  "background": "#120f0e",
+  "fog": { "color": "#17120f", "near": 40, "far": 80 },
+  "light": { "sky": "#ffe6cc", "ground": "#2a2018", "ambient": 1.0, "sun": "#ffe2bd", "sunIntensity": 2.3 },
+  "ground": "#1c1714",
+  "stands": ["#2e2824", "#352e29"],
+  "boards": "#302925",
+  "pitchTint": "#fff3e0",
+  "weather": { "clear": 0.6, "snow": 0.1, "rain": 0.25, "fog": 0.05 }
+}

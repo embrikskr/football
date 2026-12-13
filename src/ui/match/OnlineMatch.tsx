@@ -15,6 +15,7 @@ import { Crest } from "@/ui/kit/art";
 import { Choice, Feed, feedFrom, person, phase, PRESS_SHORT, ResultView, Scoreboard, STYLE_SHORT, TEMPO_SHORT } from "./MatchScreen";
 import { OrdersEditor } from "./Orders";
 import { type PitchSource } from "./Pitch";
+import { sceneFor } from "./place";
 import { MatchView } from "./MatchView";
 import { clock, scoreAt, Timeline, type PersonInfo } from "./replay";
 import { colours, people as peopleOf } from "./setup";
@@ -163,7 +164,7 @@ function Live({ world, answer, send, err }: { world: World; answer: Answer; send
   const timeline = useMemo(() => new Timeline(m.events, m.lineups, people), [m.events, m.lineups, people]);
   const showTime = () => Math.max(0, Math.min(m.elapsed, MATCH_LENGTH_MS, m.elapsed + (performance.now() - answer.at) - DELAY_MS));
   const src = useRef<PitchSource | null>(null);
-  src.current = { timeline, time: showTime, colors, people };
+  src.current = { timeline, time: showTime, colors, people, scene: sceneFor(world, m.home, m.away) };
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((x) => x + 1), 250);

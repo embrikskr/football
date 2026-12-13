@@ -5,7 +5,7 @@ import { useState } from "react";
 import { icons } from "@/ui/hub/icons";
 import { myClub } from "@/game/league";
 import { canList } from "@/game/market";
-import { valueFor, wageFor, wageLimit } from "@/game/economy";
+import { clubWages, valueFor, wageLimit, wageOf } from "@/game/economy";
 import { POS_LABEL } from "@/game/players";
 import { ROUNDS, type SquadPlayer as MockPlayer, type SquadRole } from "@/game/types";
 import { useWorld } from "@/ui/state/world";
@@ -87,7 +87,7 @@ export function StallScreen() {
   const income = wageLimit(me, world.division);
   const [toast, setToast] = useState<string | null>(null);
   const p = players.find((x) => x.id === g.selectedId) ?? players[0]!;
-  const wages = players.reduce((s, x) => s + wageFor(x.skill), 0);
+  const wages = clubWages(players);
   const starters = players.filter((x) => x.role === "start");
   const avg = Math.round(starters.reduce((s, x) => s + x.skill, 0) / Math.max(1, starters.length));
   const listed = world.auctions.some((a) => a.player.id === p.id);
@@ -253,8 +253,8 @@ export function StallScreen() {
 
         <div className="pd__money">
           <div>
-            <small>Lønn</small>
-            <Coins value={wageFor(p.skill)} />
+            <small title={p.raise ? "Lønnskrav etter opprykk eller sterk sesong" : undefined}>Lønn{p.raise ? ` +${Math.round(p.raise * 100)} %` : ""}</small>
+            <Coins value={wageOf(p)} />
           </div>
           <div>
             <small>Beregnet verdi</small>

@@ -61,6 +61,14 @@ export interface SquadPlayer {
   seasonGrowth?: number;
   /** Time at this club, counted at each season's end. */
   career?: { seasons: number; games: number; goals: number };
+  /**
+   * Wage demand won at this club, as a share on top of the normal wage for the
+   * skill (0.15 = +15 %). Grows after a promotion or a strong season and is
+   * dropped when the player changes club.
+   */
+  raise?: number;
+  /** When the player was bought. He cannot be sold again until RESALE_ROUNDS match days have passed. */
+  boughtAt?: { season: number; round: number };
 }
 
 export type ManagerKind = "me" | "habit" | "smart";

@@ -2,7 +2,7 @@ import { prepareTeam, smartController, teamStrength } from "@/engine/ai";
 import { createRng } from "@/engine/rng";
 import { simulateMatch, type Controller } from "@/engine/simulate";
 import type { MatchInput, MatchResult, Side, TeamInput } from "@/engine/types";
-import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, MINUS_ROUNDS, prizeFor, relegationSupport, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, wageBill } from "./economy";
+import { crowdFill, facilitiesOf, FACILITY_LABEL, gate, MINUS_ROUNDS, prizeFor, relegationSupport, recentPoints, sponsorPerRound, tvPerRound, upkeepPerRound, clubWages, wageDemands, wageLimit, type WageDemand } from "./economy";
 import { manOfTheMatch, matchGrades } from "./grades";
 import { normaliseRoles, toEnginePlayer, teamInput } from "./players";
 import { makeAiClubs, makeFreeAgents, makePlayers, DIVISION_LEVEL } from "./create";
@@ -221,7 +221,7 @@ export function finishRound(w: World, played: { input: MatchInput; result: Match
       book(next, c.id, "tickets", g.money, `${g.crowd.toLocaleString("nb-NO")} tilskuere`);
     }
     if (c.support?.season === next.season) book(next, c.id, "support", c.support.perRound);
-    book(next, c.id, "wages", -Math.round(wageBill(c.players.map((p) => p.skill)) / ROUNDS));
+    book(next, c.id, "wages", -Math.round(clubWages(c.players) / ROUNDS));
     book(next, c.id, "upkeep", -upkeepPerRound(c));
     c.minusRounds = clubCash(next, c.id) < 0 ? (c.minusRounds ?? 0) + 1 : 0;
   }
@@ -321,6 +321,7 @@ export interface SeasonSummary {
   relegated: boolean;
   retired: string[];
   academy?: string;
+  demands: WageDemand[];
 }
 
 /** Closes the season: promotion or relegation, ageing, development, retirements, academy and a new schedule. */
@@ -335,6 +336,8 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   const relegated = position >= 9 && next.division < 5;
   next.history.push({ season: next.season, division: next.division, position });
   closeSeason(myClub(next), table[position - 1], position, next.division, next.season);
+  // Wage demands use this season's games, goals and grades, so they come before ageing resets them.
+  const demands = wageDemands(myClub(next), { promoted, champion: position === 1 });
   if (promoted) next.division--;
   if (relegated) next.division++;
   next.season++;
@@ -355,10 +358,27 @@ export function startNextSeason(w: World): { world: World; summary: SeasonSummar
   const title = promoted ? `Opprykk til divisjon ${next.division}!` : relegated ? `Nedrykk til divisjon ${next.division}` : `Sesong ${next.season} starter`;
   next.news = [
     ...builtNews,
+    ...demandNews(demands, me, next),
     { id: `n-season-${next.season}`, kind: "liga" as const, title, detail: `Endte på ${position}. plass og fikk ${prize.toLocaleString("nb-NO")} i premiepenger. ${retired.length ? `${retired.join(", ")} la opp. ` : ""}${academy ? `${academy} kommer fra akademiet.` : ""}` },
     ...next.news,
   ].slice(0, 12);
-  return { world: next, summary: { position, promoted, relegated, retired, ...(academy ? { academy } : {}) } };
+  return { world: next, summary: { position, promoted, relegated, retired, demands, ...(academy ? { academy } : {}) } };
+}
+
+/** News about the season's wage demands, with a warning when wages now pass the limit. */
+export function demandNews(demands: WageDemand[], c: Club, w: Pick<World, "season" | "division">): News[] {
+  if (!demands.length) return [];
+  const extra = demands.reduce((s, d) => s + d.extra, 0);
+  const names = demands.length > 3 ? `${demands.length} spillere` : demands.map((d) => d.name.split(" ")[0]).join(", ");
+  const over = clubWages(c.players) - wageLimit(c, w.division);
+  return [
+    {
+      id: `n-raise-${w.season}`,
+      kind: "stall",
+      title: `Lønnskrav: ${names} vil ha mer`,
+      detail: `Lønna øker med ${extra.toLocaleString("nb-NO")} per sesong. ${over > 0 ? `Nå er lønn ${over.toLocaleString("nb-NO")} over det klubben tåler. Selg før du kan kjøpe.` : "Klubben har fortsatt lønnsrom."}`,
+    },
+  ];
 }
 
 /**

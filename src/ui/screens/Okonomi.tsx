@@ -19,6 +19,7 @@ import {
   trainingLevel,
   tvPerRound,
   upkeepPerRound,
+  clubWages,
   wageBill,
   wageLimit,
 } from "@/game/economy";
@@ -47,7 +48,9 @@ export function OkonomiScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const f = facilitiesOf(me);
   const div = world.division;
-  const wages = wageBill(me.players.map((p) => p.skill));
+  const wages = clubWages(me.players);
+  // The part of the wages that comes from wage demands after promotions and strong seasons.
+  const demand = wages - wageBill(me.players.map((p) => p.skill));
   const limit = wageLimit(me, div);
   const upkeep = upkeepPerRound(me) * ROUNDS;
   const bids = committed(world);
@@ -168,6 +171,7 @@ export function OkonomiScreen() {
           <b className={limit - wages < 0 ? "neg" : ""}>{kr(limit - wages)}</b>
           <span className="muted small">
             Lønn {kr(wages)} av {kr(limit)}
+            {demand > 0 ? ` · ${kr(demand)} er lønnskrav` : ""}
           </span>
         </div>
         <div className="eco__stat">
@@ -194,7 +198,7 @@ export function OkonomiScreen() {
             </tbody>
           </table>
           <p className="muted small eco__note">
-            Billetter regnes med {Math.round(NORMAL_FILL * 100)} % fullt og {ticketPrice(div)} kr per billett. Vinner dere, kommer flere. Lønn pluss vedlikehold kan aldri passere budsjettet.
+            Billetter regnes med {Math.round(NORMAL_FILL * 100)} % fullt og {ticketPrice(div)} kr per billett. Vinner dere, kommer flere. Lønn pluss vedlikehold kan aldri passere budsjettet. Etter opprykk, seriemesterskap eller en sterk sesong krever spillerne mer lønn. Kravet følger spilleren til han selges.
           </p>
         </Panel>
 

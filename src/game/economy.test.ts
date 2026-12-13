@@ -165,3 +165,70 @@ describe("money trouble", () => {
     expect((myClub(w).ledger ?? []).some((l) => l.kind === "support" && l.amount === 1234)).toBe(true);
   });
 });
+
+describe("wage demands", () => {
+  it("a promotion makes every player ask for more, a title a little more on top", async () => {
+    const { RAISE, wageDemands, wageOf, clubWages } = await import("./economy");
+    const c = structuredClone(myClub(fresh()));
+    const before = clubWages(c.players);
+    const d = wageDemands(c, { promoted: true, champion: true });
+    expect(d).toHaveLength(c.players.length);
+    for (const p of c.players) expect(p.raise).toBeCloseTo(RAISE.promotion + RAISE.title);
+    expect(clubWages(c.players)).toBeGreaterThan(before * 1.15);
+    expect(d.reduce((s, x) => s + x.extra, 0)).toBe(clubWages(c.players) - before);
+    expect(wageOf({ skill: 70, raise: 0.2 })).toBe(30_000);
+  });
+
+  it("a strong season costs only that player, and demands stop at the cap", async () => {
+    const { RAISE, wageDemands } = await import("./economy");
+    const c = structuredClone(myClub(fresh()));
+    const star = c.players[3]!;
+    star.games = 15;
+    star.grades = [8, 8, 7, 8, 9];
+    expect(wageDemands(c, { promoted: false, champion: false }).map((x) => x.id)).toEqual([star.id]);
+    for (let i = 0; i < 10; i++) wageDemands(c, { promoted: true, champion: false });
+    expect(c.players.every((p) => (p.raise ?? 0) <= RAISE.max)).toBe(true);
+    expect(wageDemands(c, { promoted: true, champion: true })).toEqual([]);
+  });
+
+  it("are applied at the season's end after a promotion, and reach the wages paid", () => {
+    // Clone: the starting squad shares objects with the game's own data.
+    let w = structuredClone(fresh());
+    w.division = 4;
+    // Make the club far better than the rest so it is promoted.
+    for (const p of myClub(w).players) {
+      for (const k of Object.keys(p.ratings) as (keyof typeof p.ratings)[]) p.ratings[k] = 95;
+      p.skill = 95;
+    }
+    for (let r = 0; r < ROUNDS; r++) w = finishRound(w);
+    const { world, summary } = startNextSeason(w);
+    expect(summary.promoted).toBe(true);
+    expect(summary.demands.length).toBeGreaterThan(0);
+    expect(myClub(world).players.every((p) => (p.raise ?? 0) > 0 || p.trait === "Akademispiller")).toBe(true);
+    expect(world.news.some((n) => n.title.startsWith("Lønnskrav"))).toBe(true);
+  });
+
+  it("stay at the club: a bought player comes on the normal wage and cannot be sold again for seven match days", async () => {
+    const { resaleWait, canList, RESALE_ROUNDS } = await import("./market");
+    let w = fresh();
+    const a = w.auctions[0]!;
+    a.player.raise = 0.3;
+    w.cash = 500_000;
+    myClub(w).cash = 500_000;
+    // Room in the squad for the new player.
+    const dearest = myClub(w).players.filter((p) => p.pos !== "K").sort((x, y) => y.skill - x.skill)[0]!;
+    myClub(w).players = myClub(w).players.filter((p) => p !== dearest);
+    // High enough that no computer club outbids.
+    const r = applyAction(w, { type: "bid", auctionId: a.id, amount: 300_000 });
+    expect(r.ok).toBe(true);
+    w = r.world;
+    while (w.auctions.some((x) => x.id === a.id)) w = finishRound(w);
+    const bought = myClub(w).players.find((p) => p.id === a.player.id)!;
+    expect(bought).toBeDefined();
+    expect(bought.raise).toBeUndefined();
+    expect(resaleWait(w, bought)).toBe(RESALE_ROUNDS);
+    expect(canList(w, bought.id).ok).toBe(false);
+    for (let i = 0; i < RESALE_ROUNDS; i++) w = finishRound(w);
+    expect(resaleWait(w, myClub(w).players.find((p) => p.id === a.player.id)!)).toBe(0);
+  });
+});

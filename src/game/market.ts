@@ -1,6 +1,6 @@
 import { createRng } from "@/engine/rng";
-import { AUCTION_FEE, MIN_PRICE_SHARE, SIGNING_BONUS, valueFor, wageBill, wageFor, wageLimit } from "./economy";
-import { book, clubCash, ROUNDS, SQUAD_MAX, type Auction, type News, type World } from "./types";
+import { AUCTION_FEE, clubWages, MIN_PRICE_SHARE, SIGNING_BONUS, valueFor, wageFor, wageLimit } from "./economy";
+import { book, clubCash, ROUNDS, SQUAD_MAX, type Auction, type News, type SquadPlayer, type World } from "./types";
 
 /** Smallest raise over the current bid. */
 export const minRaise = (bid: number) => Math.max(500, Math.round((bid * 0.05) / 500) * 500);
@@ -40,7 +40,8 @@ export function checkBid(w: World, auctionId: string, amount: number): BidCheck 
   const leaving = w.auctions.filter((x) => x.sellerId === w.myId).length;
   if (me.players.length + leading - leaving >= SQUAD_MAX) return { ok: false, reason: "Stallen er full (10). Legg ut en spiller for salg først.", min };
   if (Math.round(amount * (1 + SIGNING_BONUS)) + committed(w, a.id) > clubCash(w, w.myId)) return { ok: false, reason: "Ikke nok penger. Husk 5 % signeringsbonus.", min };
-  const wages = wageBill([...me.players.map((p) => p.skill), a.player.skill]);
+  // A new player comes on the normal wage for his skill; wage demands stay with the old club.
+  const wages = clubWages(me.players) + wageFor(a.player.skill);
   if (wages > wageLimit(me, w.division)) return { ok: false, reason: `Lønna til ${a.player.name} (${wageFor(a.player.skill).toLocaleString("nb-NO")}) gjør at lønn passerer inntekt.`, min };
   return { ok: true, min };
 }
@@ -77,7 +78,18 @@ export function canList(w: World, playerId: string): { ok: boolean; reason?: str
   const leaving = w.auctions.filter((a) => a.sellerId === w.myId).length;
   if (me.players.length - leaving <= 8) return { ok: false, reason: "Du trenger minst 8 spillere: fem på banen og tre på benken." };
   if (p.pos === "K" && me.players.filter((x) => x.pos === "K").length <= 1) return { ok: false, reason: "Du kan ikke selge din eneste keeper." };
+  const wait = resaleWait(w, p);
+  if (wait > 0) return { ok: false, reason: `Kjøpt nylig. Kan selges om ${wait} ${wait === 1 ? "kampdag" : "kampdager"}.` };
   return { ok: true };
+}
+
+/** Match days a bought player must stay before he can be sold again (the design's "7 days"). */
+export const RESALE_ROUNDS = 7;
+
+/** Match days left before a bought player can be listed. Season breaks count as passed. */
+export function resaleWait(w: Pick<World, "season" | "round">, p: Pick<SquadPlayer, "boughtAt">): number {
+  if (!p.boughtAt || p.boughtAt.season !== w.season) return 0;
+  return Math.max(0, p.boughtAt.round + RESALE_ROUNDS - w.round);
 }
 
 /** Puts one of the manager's players on a 24-hour auction (closes after the next match day). */
@@ -153,5 +165,8 @@ function joinClub(w: World, clubId: string, a: Auction, round: number) {
   if (!c) return;
   book(w, clubId, "purchase", -Math.round(a.bid * (1 + SIGNING_BONUS)), a.player.name, round);
   const shirt = Math.max(0, ...c.players.map((p) => p.shirt)) + 1;
-  c.players.push({ ...a.player, role: "reserve", shirt, form: 100, grades: [], goals: 0, assists: 0, games: 0, ...(late(round) ? { eligibleFromRound: ROUNDS } : {}) });
+  const { raise: _raise, ...player } = a.player;
+  void _raise;
+  // round + 1: the auction closes after `round` was played, so the next match day is the first one at the new club.
+  c.players.push({ ...player, role: "reserve", shirt, form: 100, grades: [], goals: 0, assists: 0, games: 0, boughtAt: { season: w.season, round: round + 1 }, ...(late(round) ? { eligibleFromRound: ROUNDS } : {}) });
 }

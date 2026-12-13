@@ -1,0 +1,14 @@
+{
+  "id": "fjellstua",
+  "name": "Fjellstua stadion",
+  "where": "Høyt til fjells, kamp på dagtid",
+  "time": "dag",
+  "background": "#9fb0c2",
+  "fog": { "color": "#aab8c6", "near": 40, "far": 95 },
+  "light": { "sky": "#f2f6ff", "ground": "#3b4a3a", "ambient": 1.35, "sun": "#fff4e2", "sunIntensity": 2.6 },
+  "ground": "#d7dde4",
+  "stands": ["#4a5260", "#525b6a"],
+  "boards": "#3d4552",
+  "pitchTint": "#ffffff",
+  "weather": { "clear": 0.55, "snow": 0.4, "rain": 0, "fog": 0.05 }
+}
