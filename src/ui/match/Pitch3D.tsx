@@ -4,8 +4,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
+  AdditiveBlending,
   AnimationMixer,
   Box3,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   LoopRepeat,
@@ -17,6 +20,7 @@ import {
   type AnimationClip,
   type Bone,
   type Group,
+  type LineSegments,
   type Mesh,
   type Object3D,
   type SkinnedMesh,
@@ -27,6 +31,8 @@ import { kitGeometry, kitMaterial, type KitColors } from "@/ui/scene/kitBody";
 import type { Side } from "@/engine/types";
 import type { Frame, FramePlayer } from "./replay";
 import type { PitchSource } from "./Pitch";
+import { ALL_PLACES, type Place, type Weather } from "@/content/places";
+import { WEATHER_LABEL } from "./place";
 
 /**
  * Broadcast-style 3D view of the match. It reads the same timeline as the
@@ -44,7 +50,7 @@ const toZ = (y: number) => (y - 0.5) * WID;
 
 const KEEPER_MINE = "#ff9b45";
 const KEEPER_OTHER = "#8b939c";
-const BG = "#0d0f13";
+const DEFAULT_PLACE: Place = ALL_PLACES[0]!;
 
 const SKINS = ["#f1c9a5", "#e0ac84", "#c68a62", "#9a6440", "#6e4429", "#f5d3b8"];
 const HAIRS = ["#2a1d15", "#4a3222", "#151313", "#8a6440", "#c9a46a", "#5b3a23"];
@@ -280,14 +286,14 @@ function Goal({ side }: { side: -1 | 1 }) {
 }
 
 /** Quiet, dark stepped stands on three sides; the camera side stays open. */
-function Stands() {
+function Stands({ tones }: { tones: string[] }) {
   const steps = 7;
   const out: ReactNode[] = [];
   const far = -(WID / 2 + 4.6);
   const end = LEN / 2 + 4.6;
   for (let i = 0; i < steps; i++) {
     const h = 0.5 + i * 0.55;
-    const tone = i % 2 ? "#22272f" : "#262c35";
+    const tone = (i % 2 ? tones[0] : tones[1]) ?? "#22272f";
     out.push(
       <mesh key={`f${i}`} position={[0, h / 2, far - i * 0.85]} receiveShadow>
         <boxGeometry args={[LEN + 12 + i * 1.7, h, 0.85]} />
@@ -305,7 +311,7 @@ function Stands() {
   return <group>{out}</group>;
 }
 
-function Arena() {
+function Arena({ place }: { place: Place }) {
   const tex = useMemo(pitchTexture, []);
   const boardL = LEN + 5.6;
   const boardW = WID + 5.6;
@@ -313,11 +319,11 @@ function Arena() {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
         <planeGeometry args={[160, 120]} />
-        <meshStandardMaterial color="#14181d" roughness={1} />
+        <meshStandardMaterial color={place.ground} roughness={1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[LEN + 5, WID + 5]} />
-        <meshStandardMaterial map={tex} roughness={0.95} />
+        <meshStandardMaterial map={tex} color={place.pitchTint} roughness={0.95} />
       </mesh>
       {/* Low boards round the pitch */}
       {[
@@ -328,10 +334,10 @@ function Arena() {
       ].map((b, i) => (
         <mesh key={i} position={b.p as [number, number, number]} castShadow receiveShadow>
           <boxGeometry args={b.s as [number, number, number]} />
-          <meshStandardMaterial color="#232830" roughness={0.8} />
+          <meshStandardMaterial color={place.boards} roughness={0.8} />
         </mesh>
       ))}
-      <Stands />
+      <Stands tones={place.stands} />
       <Goal side={-1} />
       <Goal side={1} />
     </group>
@@ -611,6 +617,126 @@ function HolderName({ store, people, el }: { store: Store; people: PitchSource["
 }
 
 // ---------------------------------------------------------------------------
+// Weather: looks only, drawn over the whole arena.
+
+const SKY_X = 56;
+const SKY_Z = 40;
+const SKY_TOP = 16;
+
+/** Small deterministic random numbers so the weather looks the same on every load. */
+function lcg(seed: number) {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
+
+function flakeTexture(): CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  if (g) {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, "rgba(255,255,255,1)");
+    grd.addColorStop(0.45, "rgba(255,255,255,0.55)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new CanvasTexture(c);
+}
+
+function SnowFall({ count = 1400 }: { count?: number }) {
+  const tex = useMemo(flakeTexture, []);
+  const { geo, speed } = useMemo(() => {
+    const rand = lcg(11);
+    const pos = new Float32Array(count * 3);
+    const sp = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rand() - 0.5) * SKY_X;
+      pos[i * 3 + 1] = rand() * SKY_TOP;
+      pos[i * 3 + 2] = (rand() - 0.5) * SKY_Z;
+      sp[i] = 0.7 + rand() * 0.8;
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(pos, 3));
+    return { geo: g, speed: sp };
+  }, [count]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  useFrame(({ clock }, dt) => {
+    const attr = geo.getAttribute("position") as BufferAttribute;
+    const a = attr.array as Float32Array;
+    const d = Math.min(dt, 0.1);
+    const t = clock.elapsedTime;
+    for (let i = 0; i < count; i++) {
+      a[i * 3 + 1]! -= d * speed[i]! * 1.1;
+      a[i * 3]! += Math.sin(t * 0.7 + i) * d * 0.35;
+      if (a[i * 3 + 1]! < 0) a[i * 3 + 1] = SKY_TOP;
+    }
+    attr.needsUpdate = true;
+  });
+  if (!tex) return null;
+  return (
+    <points geometry={geo} frustumCulled={false}>
+      <pointsMaterial map={tex} size={0.2} sizeAttenuation transparent depthWrite={false} opacity={0.85} color="#f2f5ff" />
+    </points>
+  );
+}
+
+function RainFall({ count = 1200 }: { count?: number }) {
+  const ref = useRef<LineSegments>(null);
+  const { geo, speed } = useMemo(() => {
+    const rand = lcg(23);
+    const pos = new Float32Array(count * 6);
+    const sp = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const x = (rand() - 0.5) * SKY_X;
+      const y = rand() * SKY_TOP;
+      const z = (rand() - 0.5) * SKY_Z;
+      pos.set([x, y, z, x + 0.06, y + 0.55, z], i * 6);
+      sp[i] = 14 + rand() * 6;
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(pos, 3));
+    return { geo: g, speed: sp };
+  }, [count]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  useFrame((_, dt) => {
+    const attr = geo.getAttribute("position") as BufferAttribute;
+    const a = attr.array as Float32Array;
+    const d = Math.min(dt, 0.1);
+    for (let i = 0; i < count; i++) {
+      const fall = d * speed[i]!;
+      a[i * 6 + 1]! -= fall;
+      a[i * 6 + 4]! -= fall;
+      if (a[i * 6 + 1]! < 0) {
+        a[i * 6 + 1] = SKY_TOP;
+        a[i * 6 + 4] = SKY_TOP + 0.55;
+      }
+    }
+    attr.needsUpdate = true;
+  });
+  return (
+    <lineSegments ref={ref} geometry={geo} frustumCulled={false}>
+      <lineBasicMaterial color="#c9d6e2" transparent opacity={0.22} depthWrite={false} blending={AdditiveBlending} />
+    </lineSegments>
+  );
+}
+
+/** Fog, light and colours for a place in a given weather. */
+function atmosphere(place: Place, weather: Weather) {
+  const fogK = weather === "fog" ? 0.62 : weather === "rain" ? 0.85 : weather === "snow" ? 0.9 : 1;
+  const sunK = weather === "clear" ? 1 : weather === "fog" ? 0.75 : 0.8;
+  // Real fog is grey and lit by the floodlights, not the dark of the night sky.
+  const air = weather === "fog" ? `#${new Color(place.fog.color).lerp(new Color("#7d8794"), 0.45).getHexString()}` : place.fog.color;
+  return {
+    background: air,
+    fog: [air, place.fog.near * fogK * (weather === "fog" ? 0.6 : 1), place.fog.far * fogK] as [string, number, number],
+    hemi: [place.light.sky, place.light.ground, place.light.ambient] as [string, string, number],
+    sun: { color: place.light.sun, intensity: place.light.sunIntensity * sunK },
+  };
+}
+
+// ---------------------------------------------------------------------------
 
 class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -629,16 +755,20 @@ export function Pitch3D({ source, ids, mySide, goalLabel }: { source: React.RefO
   const src = source.current;
   const colors = src?.colors ?? { home: "#5b7bb3", away: "#d6263a" };
   const people = src?.people ?? {};
+  const place = src?.scene?.place ?? DEFAULT_PLACE;
+  const weather: Weather = src?.scene?.weather ?? "clear";
+  const air = atmosphere(place, weather);
   return (
-    <div className="pitch3d">
+    <div className="pitch3d" style={{ background: air.background }}>
       <Boundary fallback={<div className="pitch3d__msg">3D-visningen kunne ikke starte i denne nettleseren.</div>}>
         <Canvas shadows dpr={[1, 2]} camera={{ fov: 30, near: 0.5, far: 200, position: [0, 18, 29] }} gl={{ antialias: true }}>
-          <color attach="background" args={[BG]} />
-          <fog attach="fog" args={[BG, 38, 75]} />
-          <hemisphereLight args={["#dfe7ff", "#1b2a20", 1.1]} />
+          <color attach="background" args={[air.background]} />
+          <fog attach="fog" args={air.fog} />
+          <hemisphereLight args={air.hemi} />
           <directionalLight
             position={[-8, 22, 12]}
-            intensity={2.2}
+            color={air.sun.color}
+            intensity={air.sun.intensity}
             castShadow
             shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-26}
@@ -649,7 +779,9 @@ export function Pitch3D({ source, ids, mySide, goalLabel }: { source: React.RefO
           />
           <Director source={source} store={store} flash={flash} />
           <BroadcastCamera store={store} />
-          <Arena />
+          <Arena place={place} />
+          {weather === "snow" && <SnowFall />}
+          {weather === "rain" && <RainFall />}
           <Ball store={store} />
           <HolderRing store={store} />
           <HolderName store={store} people={people} el={name} />
@@ -659,6 +791,11 @@ export function Pitch3D({ source, ids, mySide, goalLabel }: { source: React.RefO
         </Canvas>
       </Boundary>
       <div ref={name} className="pitch3d__name" style={{ opacity: 0 }} />
+      {src?.scene && (
+        <div className="pitch3d__place">
+          {place.name} · {WEATHER_LABEL[weather]}
+        </div>
+      )}
       <div ref={flash} className="pitch3d__flash" style={{ opacity: 0 }}>
         {goalLabel ?? "MÅL"}
       </div>

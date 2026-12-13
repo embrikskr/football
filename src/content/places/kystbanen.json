@@ -1,0 +1,14 @@
+{
+  "id": "kystbanen",
+  "name": "Kystbanen",
+  "where": "Ytterst mot havet",
+  "time": "kveld",
+  "background": "#111619",
+  "fog": { "color": "#151b1f", "near": 30, "far": 66 },
+  "light": { "sky": "#cfe0e6", "ground": "#1d2a26", "ambient": 1.0, "sun": "#e8f2f4", "sunIntensity": 1.9 },
+  "ground": "#161c1f",
+  "stands": ["#263036", "#2b363c"],
+  "boards": "#25303a",
+  "pitchTint": "#dfeee4",
+  "weather": { "clear": 0.25, "snow": 0.05, "rain": 0.55, "fog": 0.15 }
+}

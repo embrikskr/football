@@ -1,0 +1,14 @@
+{
+  "id": "myrvang",
+  "name": "Myrvang idrettspark",
+  "where": "Innlandet, kald og klar",
+  "time": "kveld",
+  "background": "#080b12",
+  "fog": { "color": "#0a0e18", "near": 45, "far": 90 },
+  "light": { "sky": "#c8d6ff", "ground": "#18202c", "ambient": 0.95, "sun": "#e6eeff", "sunIntensity": 2.4 },
+  "ground": "#1a1f27",
+  "stands": ["#2a2f38", "#30353f"],
+  "boards": "#2b3039",
+  "pitchTint": "#e4ecf2",
+  "weather": { "clear": 0.7, "snow": 0.25, "rain": 0, "fog": 0.05 }
+}

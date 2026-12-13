@@ -10,6 +10,8 @@ export interface PitchSource {
   time: () => number;
   colors: Record<Side, string>;
   people: Record<string, PersonInfo>;
+  /** Place and weather for the 3D view. Looks only. */
+  scene?: import("./place").MatchScene;
 }
 
 const W = 1000;

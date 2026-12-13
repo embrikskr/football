@@ -1,0 +1,14 @@
+{
+  "id": "fjordarena",
+  "name": "Fjordarena",
+  "where": "Ved fjorden",
+  "time": "kveld",
+  "background": "#0d0f13",
+  "fog": { "color": "#0d0f13", "near": 38, "far": 75 },
+  "light": { "sky": "#dfe7ff", "ground": "#1b2a20", "ambient": 1.1, "sun": "#ffffff", "sunIntensity": 2.2 },
+  "ground": "#14181d",
+  "stands": ["#22272f", "#262c35"],
+  "boards": "#232830",
+  "pitchTint": "#ffffff",
+  "weather": { "clear": 0.45, "snow": 0.4, "rain": 0.05, "fog": 0.1 }
+}
