@@ -253,7 +253,7 @@ export function StallScreen() {
 
         <div className="pd__money">
           <div>
-            <small>Lønn{p.raise ? ` · +${Math.round(p.raise * 100)} % lønnskrav` : ""}</small>
+            <small title={p.raise ? "Lønnskrav etter opprykk eller sterk sesong" : undefined}>Lønn{p.raise ? ` +${Math.round(p.raise * 100)} %` : ""}</small>
             <Coins value={wageOf(p)} />
           </div>
           <div>
