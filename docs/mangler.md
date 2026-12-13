@@ -29,9 +29,14 @@ Gjennomgått 12. desember 2026 på grenen med økonomi (PR #8). Rekkefølgen und
 - **Varsler på e-post eller push.** Trenger en e-posttjeneste eller push-nøkler.
 - **Nettligaen er satt på vent (12.12.2026).** Supabase-prosjektet "femmer" er borte. Spillet kjører bare lokal treningsliga. Serverkoden og migrasjonene 0001–0005 ligger klare i repoet. For å starte igjen: lag et nytt Supabase-prosjekt, kjør migrasjonene, legg ut funksjonen "game" og fyll inn `.env`.
 
+## Bygget 13. desember 2026
+
+- **Lønnskrav.** Etter opprykk vil alle spillerne ha 15 % mer. Seriemester gir 5 % til. En spiller med sterk sesong (snitt 7,5 over minst 9 kamper, eller 10 mål) vil ha 10 % mer. Maks 60 % over vanlig lønn. Kravet følger spilleren til han selges; kjøperen betaler vanlig lønn.
+- **Ikke videresalg på 7 kampdager.** En kjøpt spiller kan først legges ut igjen etter 7 kampdager, som i designdokumentet.
+- **Steder og vær.** Fem steder i `src/content/places/*.json`: lys, tåke, farger og hvor ofte det snør, regner eller er tåke. Hjemmelaget bestemmer stedet, og været trekkes per kamp. Bare utseende, kampmotoren ser det aldri.
+
 ## Senere
 
 - Avsparkgruppe (18, 20 eller 22) når det finnes flere enn én liga per divisjon.
 - Se kamper i andre ligaer enn din egen direkte.
-- Lønnskrav når spillere presterer eller laget rykker opp.
-- Nye stadioner og steder som innhold (JSON).
+- Stadiondeler som modeller per sted (i dag samme tribune med stedets farger).
